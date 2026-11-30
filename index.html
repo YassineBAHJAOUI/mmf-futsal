@@ -1564,7 +1564,8 @@ function normDrill(o){
   o = o && typeof o === 'object' ? o : {};
   return {title: cut(o.title, 80), category: catOf(o.category), duration: Math.round(clampN(numOr(o.duration, 15), 1, 120)),
     players: cut(o.players, 30), equipment: cut(o.equipment, 120), objective: cut(o.objective, 600), rules: cut(o.rules, 1500),
-    keyPoints: cutList(o.keyPoints, 8, 200), variations: cutList(o.variations, 8, 200), explanation: cut(o.explanation, 2000), diagram: normDiagram(o.diagram)};
+    keyPoints: cutList(o.keyPoints, 8, 200), variations: cutList(o.variations, 8, 200), explanation: cut(o.explanation, 2000), diagram: normDiagram(o.diagram),
+    sources: (Array.isArray(o.sources) ? o.sources : []).slice(0, 4).filter(s => s && typeof s === 'object' && str(s.source)).map(s => ({source: cut(s.source, 120), page: Number.isFinite(Number(s.page)) && s.page !== null && s.page !== '' ? Math.round(Number(s.page)) : null, note: cut(s.note, 160)}))};
 }
 function D(id){ return IDX.drills.get(id) || null; }
 function drillsSorted(){ return S.drills.slice().sort((a,b) => CATS.indexOf(catOf(a.category)) - CATS.indexOf(catOf(b.category)) || str(a.title).localeCompare(str(b.title),'fr')); }
@@ -1824,10 +1825,15 @@ function drillView(dr, ctx){
     sec('Consignes et règles', para(d.rules)),
     sec('Points clés à surveiller', ul(d.keyPoints)),
     sec('Variantes et progressions', ul(d.variations)),
-    sec('Comment l’expliquer aux joueuses', para(d.explanation)));
+    sec('Comment l’expliquer aux joueuses', para(d.explanation)),
+    sec('Inspiré de', sourcesList(d.sources)));
   openSheet(d.title || 'Exercice', body, [
     h('button',{type:'button',class:'btn quiet',onclick:closeSheet},'Fermer'),
     ui.owner ? h('button',{type:'button',class:'btn','data-testid':'drill-edit',onclick(){ drillSheet(dr, ctx); }},'Modifier') : null], 'drill-view-sheet');
+}
+function sourcesList(arr){
+  if (!arr || !arr.length) return null;
+  return h('ul',{class:'bul','data-testid':'drill-sources'}, arr.map(s => h('li',null, h('strong',null, s.source + (s.page ? ', p. ' + s.page : '')), s.note ? ' : ' + s.note : '')));
 }
 function drillSheet(dr, ctx){
   ctx = ctx || {};
@@ -1845,6 +1851,7 @@ function drillSheet(dr, ctx){
   const expl = ta(st.explanation, 4, 2000, '1. But  2. Règles  3. Démonstration  4. Points clés  5. Progression');
   const desc = h('textarea',{class:'inp',rows:3,maxlength:2000,value:st.desc || '',placeholder:'Ex. : 4c3 sur demi-terrain, sortie de pressing depuis la gardienne, l’équipe rouge doit franchir la ligne médiane en conduite.','data-testid':'ai-desc'});
   const err = h('p',{class:'err',role:'alert'});
+  const srcBox = h('div',{'data-testid':'drill-sources-box'}, ...(st.sources && st.sources.length ? [h('span',{class:'flabel'},'Inspiré de (base de références)'), sourcesList(st.sources)] : []));
   const read = () => Object.assign(st, {title:title.value.trim(), category:cat.value, duration:int(dur.value) || 15, players:players.value.trim(), equipment:equip.value.trim(),
     objective:obj.value.trim(), rules:rules.value.trim(), keyPoints:cutList(kp.value, 8, 200), variations:cutList(vars.value, 8, 200), explanation:expl.value.trim(), desc:desc.value});
   const prevBox = h('div',{'data-testid':'drill-diagram'});
@@ -1857,13 +1864,14 @@ function drillSheet(dr, ctx){
   const aiBtn = h('button',{type:'button',class:'btn block','data-testid':'ai-draw',disabled:!client,async onclick(e){
     const b = e.currentTarget; const text = desc.value.trim();
     if (text.length < 10){ aiMsg.className = 'err'; aiMsg.textContent = 'Décris l’exercice en une ou deux phrases (10 caractères minimum).'; desc.focus(); return; }
-    b.disabled = true; b.setAttribute('aria-busy','true'); b.textContent = 'L’IA dessine l’exercice…'; aiMsg.className = 'small muted'; aiMsg.textContent = 'Compter 10 à 30 secondes.';
+    b.disabled = true; b.setAttribute('aria-busy','true'); b.textContent = 'L’IA dessine l’exercice…'; aiMsg.className = 'small muted'; aiMsg.textContent = 'L’IA cherche dans tes manuels puis dessine : compter 30 secondes à 1 minute.';
     try {
       const out = await aiInvoke({mode:'drill', description:text.slice(0,2000), context:aiContext(int(dur.value) || null)});
       const n = normDrill(out);
       title.value = n.title; cat.value = n.category; dur.value = String(n.duration); obj.value = n.objective; rules.value = n.rules;
       kp.value = n.keyPoints.join('\n'); vars.value = n.variations.join('\n'); expl.value = n.explanation;
       if (n.diagram.items.length || n.diagram.arrows.length) st.diagram = n.diagram;
+      st.sources = n.sources; srcBox.replaceChildren(...(n.sources.length ? [h('span',{class:'flabel'},'Inspiré de (base de références)'), sourcesList(n.sources)] : []));
       read(); drawPrev(); editBtn.textContent = hasDiagram(st) ? 'Modifier le schéma' : 'Dessiner le schéma';
       aiMsg.className = 'info'; aiMsg.textContent = 'Fiche remplie par l’IA. Relisez et corrigez avant d’enregistrer.';
     } catch(ex){ aiMsg.className = 'alert bad'; aiMsg.textContent = errText(ex); }
@@ -1888,7 +1896,7 @@ function drillSheet(dr, ctx){
     field('Objectif, pourquoi (obligatoire)', obj, 'drill-objective'),
     h('span',{class:'flabel'},'Schéma'), prevBox, editBtn, h('div',{style:'height:12px'}),
     field('Consignes et règles', rules, 'drill-rules'), field('Points clés coach', kp, 'drill-keypoints'), field('Variantes et progressions', vars, 'drill-variations'),
-    field('Comment l’expliquer aux joueuses', expl, 'drill-explanation'), err,
+    field('Comment l’expliquer aux joueuses', expl, 'drill-explanation'), srcBox, err,
     h('button',{type:'submit',class:'sr',tabindex:'-1'},'Enregistrer'));
   if (st.id && D(st.id)) body.append(h('button',{type:'button',class:'btn danger block','data-testid':'drill-delete',onclick(){
     const snapD = Object.assign({}, D(st.id)); Store.remove('drills', st.id); closeSheet(); toast('Exercice supprimé', () => Store.set('drills', st.id, snapD)); }},'Supprimer l’exercice'));
@@ -1900,8 +1908,22 @@ function drillItem(d, onclick, testid){
   return h('button',{type:'button',class:'item','data-testid':testid || 'drill-item','data-drill':d.id,onclick},
     drillThumb(d), h('div',{class:'grow'}, h('div',{class:'t'}, str(d.title) || 'Exercice'), h('div',{class:'s'}, catLabel(d.category) + ', ' + Math.round(clampN(numOr(d.duration,15),1,120)) + ' min')));
 }
+let KB_SOURCES = null;
+function refsPanel(){
+  const c = aiClient(); if (!c || typeof c.from !== 'function') return null;
+  const list = h('ul',{class:'bul','data-testid':'kb-sources'});
+  const panel = h('details',{class:'panel','data-testid':'kb-panel',style:'margin-bottom:12px'},
+    h('summary',null, h('strong',null,'Base de références de l’IA')),
+    h('p',{class:'small muted'},'Le Coach IA cherche dans ces documents avant de proposer un exercice, et cite ce qui l’a inspiré.'), list);
+  const fill = rows => list.replaceChildren(...(rows.length ? rows.map(r => h('li',null, str(r.source) + ' : ' + plural(Number(r.passages) || 0,'passage','passages'))) : [h('li',null,'Aucun document pour le moment.')]));
+  if (KB_SOURCES) fill(KB_SOURCES);
+  else { list.append(h('li',{class:'muted'},'Chargement…'));
+    new Promise(res => res(c.from('kb_sources').select('*'))).then(r => { KB_SOURCES = (r && !r.error && Array.isArray(r.data)) ? r.data : []; fill(KB_SOURCES); }).catch(() => fill([])); }
+  return panel;
+}
 function viewDrills(){
   const box = h('div'); const all = drillsSorted();
+  const rp = refsPanel(); if (rp) box.append(rp);
   box.append(h('div',{class:'row between',style:'margin-bottom:12px'}, h('p',{class:'muted',style:'margin:0'}, plural(all.length,'exercice','exercices') + ' dans la bibliothèque'),
     ui.owner ? h('button',{type:'button',class:'btn','data-testid':'new-drill',onclick(){ drillSheet(null); }}, icon('M12 5v14M5 12h14'),'Nouvel exercice') : null));
   if (!all.length){
