@@ -255,6 +255,61 @@ table.equip td.payc .status{min-width:96px}
 .empty svg{width:120px;height:auto;display:block;margin:0 0 12px}
 .load{padding:30px 0;color:var(--muted)}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+/* Planning, schémas */
+.dg{display:block;width:100%;height:auto;border-radius:8px}
+.dg-box{margin:0 0 6px}
+.dg-empty{position:relative}
+.dg-empty .dg{opacity:.55}
+.dg-empty p{margin:6px 0 8px}
+.ed .dg{touch-action:none;cursor:crosshair;user-select:none;-webkit-user-select:none}
+.legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px;color:var(--muted);margin:2px 0 12px}
+.legend .lg{display:inline-flex;align-items:center;gap:6px}
+.legend svg{width:30px;height:14px;color:var(--ink)}
+.pal{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:12px 0 10px}
+.pal button{min-height:52px;border:1px solid var(--rule);border-radius:6px;background:var(--panel-2);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:12px;font-weight:600;cursor:pointer;padding:6px 2px;color:var(--ink);line-height:1.1}
+.pal button svg{width:30px;height:14px}
+.pal button[aria-pressed=true]{border-color:var(--tape);background:var(--panel);box-shadow:inset 0 -3px 0 var(--tape);color:var(--court)}
+.stepper{gap:6px}
+.stepper{flex-wrap:nowrap}
+.stepper b{font-family:var(--display);font-size:20px;min-width:66px;text-align:center;white-space:nowrap}
+.stepper .small{line-height:1.2}
+.stepper .btn{padding:8px 10px}
+.ai{border:1px solid var(--rule);border-left:4px solid var(--tape);border-radius:8px;padding:12px;margin:0 0 16px;background:var(--panel-2)}
+.ai h3{margin:0 0 8px}
+.ai label.f{margin-bottom:8px}
+.ai .info,.ai .alert{margin:10px 0 0}
+.fsec{margin:14px 0 0}
+.fsec h3{font-size:15px;color:var(--muted);margin:0 0 4px}
+.pre{white-space:pre-wrap;overflow-wrap:anywhere;margin:0}
+.bul{margin:0;padding-left:20px}
+.bul li+li{margin-top:4px}
+.tag.cat{background:var(--court-fill);color:#fff;border-color:var(--court-fill)}
+.thumb{flex:none;width:76px;border-radius:5px;overflow:hidden;line-height:0}
+.thumb .dg{border-radius:0}
+.pobj{font-weight:600;overflow-wrap:anywhere}
+.clock{display:flex;align-items:baseline;gap:2px;margin-top:6px}
+.clock b{font-family:var(--display);font-weight:800;font-size:40px;line-height:1}
+.clock b.over{color:var(--bad)}
+.clock>span:not(.small){font-family:var(--display);font-weight:700;font-size:20px;color:var(--muted)}
+.bar.over i{background:var(--bad)}
+.plan{list-style:none;margin:12px 0 0;padding:0}
+.plan-row{display:grid;grid-template-columns:34px 1fr;gap:6px 10px;padding:10px 0;align-items:start}
+.plan-row+.plan-row{border-top:1px solid var(--rule)}
+.plan-n{width:34px;height:34px;border-radius:6px;background:var(--court-fill);color:#fff;font-family:var(--display);font-weight:800;font-size:19px;display:flex;align-items:center;justify-content:center;box-shadow:inset 0 -3px 0 var(--tape);margin-top:5px}
+.plan-t{display:block;text-decoration:none;overflow-wrap:anywhere;padding:4px 0}
+.plan-t .s{display:block;font-size:14px;font-weight:500;color:var(--muted);text-decoration:none}
+.plan-ctl{grid-column:2;display:flex;gap:6px;align-items:center}
+.plan-ctl .inp{width:72px;text-align:center;padding:6px}
+.advice{white-space:pre-wrap;overflow-wrap:anywhere;margin-top:12px;padding:12px;border-radius:6px;background:var(--panel-2);border-left:4px solid var(--court);font-size:15px}
+ol.att{list-style:none;margin:6px 0 0;padding:0}
+.att li{display:grid;grid-template-columns:1fr auto;gap:4px 12px;align-items:baseline;padding:10px 0}
+.att li+li{border-top:1px solid var(--rule)}
+.att-n{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
+.att-n .nm{font-weight:700;overflow-wrap:anywhere}
+.att-f{font-size:14px;color:var(--muted);font-variant-numeric:tabular-nums}
+.att-p{font-family:var(--display);font-weight:800;font-size:24px;line-height:1;text-align:right;font-variant-numeric:tabular-nums}
+.att-b{grid-column:1/-1}
 </style>
 </head>
 <body>
@@ -279,7 +334,7 @@ table.equip td.payc .status{min-width:96px}
 <script>
 {
 'use strict';
-const COLS = ['players','matches','responses','lineups','stats','trainings','equipment','settings'];
+const COLS = ['players','matches','responses','lineups','stats','trainings','equipment','settings','drills'];
 const POS = ['Gardienne','Fixo','Ala','Pivot'];
 const POS_ND = 'Non défini';
 const POS_GROUPS = POS.concat([POS_ND]);
@@ -1142,10 +1197,10 @@ function onSlot(key){
 VIEWS.stats = () => {
   const l = loadingOrEmpty(); if (l) return l;
   const wrap = h('div', null, h('h1',null,'Stats et entraînements'));
-  const tabs = [['effectif','Effectif'],['matchs','Matchs'],['saison','Saison'],['entrainements','Séances'],['equipements','Équipements'],['championnat','Championnat']];
+  const tabs = [['effectif','Effectif'],['matchs','Matchs'],['saison','Saison'],['entrainements','Séances'],['exercices','Exercices'],['equipements','Équipements'],['championnat','Championnat']];
   wrap.append(h('div',{class:'seg wrap',role:'tablist','aria-label':'Sections'}, tabs.map(([k,lab]) =>
     h('button',{type:'button',role:'tab','aria-selected':String(ui.statsTab === k),'aria-pressed':String(ui.statsTab === k),'data-testid':'stats-tab-' + k,onclick(){ ui.statsTab = k; render(); }}, lab))));
-  wrap.append(({effectif:viewRoster, matchs:viewMatchStats, saison:viewSeason, entrainements:viewTrainings, equipements:viewEquipment, championnat:viewFFF})[ui.statsTab] ? ({effectif:viewRoster, matchs:viewMatchStats, saison:viewSeason, entrainements:viewTrainings, equipements:viewEquipment, championnat:viewFFF})[ui.statsTab]() : viewRoster());
+  wrap.append(({effectif:viewRoster, matchs:viewMatchStats, saison:viewSeason, entrainements:viewTrainings, exercices:viewDrills, equipements:viewEquipment, championnat:viewFFF})[ui.statsTab] ? ({effectif:viewRoster, matchs:viewMatchStats, saison:viewSeason, entrainements:viewTrainings, exercices:viewDrills, equipements:viewEquipment, championnat:viewFFF})[ui.statsTab]() : viewRoster());
   if (ui.auth === 'ok') wrap.append(h('section',{class:'panel flat',style:'margin-top:20px','data-testid':'account'}, h('h2',null,'Compte'),
     h('p',{class:'muted',style:'overflow-wrap:anywhere'}, 'Connecté : ' + ui.userEmail),
     h('button',{type:'button',class:'btn quiet','data-testid':'logout',onclick:logout},'Se déconnecter')));
@@ -1273,16 +1328,15 @@ function viewMatchStats(){
 function seasonRows(){
   const played = new Set(S.matches.filter(hasScore).map(m => m.id));
   return activePlayers().map(p => {
-    let goals = 0, assists = 0, minutes = 0, yellow = 0, red = 0, games = 0, conv = 0, pres = 0;
+    let goals = 0, assists = 0, minutes = 0, yellow = 0, red = 0, games = 0;
     S.stats.forEach(st => { if (st.playerId !== p.id || !IDX.matches.has(st.matchId)) return;
       goals += int(st.goals); assists += int(st.assists); minutes += int(st.minutes); yellow += int(st.yellow); red += int(st.red); });
     S.matches.forEach(m => {
       if (!selectedOf(m).includes(p.id)) return;
       const stt = statusOf(m.id,p.id); const st = statOf(m.id,p.id);
-      if (stt !== 'attente'){ conv++; if (stt === 'presente') pres++; }
       if (played.has(m.id) && ((st && int(st.minutes) > 0) || stt === 'presente')) games++;
     });
-    return {p, goals, assists, minutes, yellow, red, games, presence: conv ? Math.round(pres/conv*100) : null};
+    return {p, goals, assists, minutes, yellow, red, games};
   });
 }
 function viewSeason(){
@@ -1291,13 +1345,14 @@ function viewSeason(){
   box.append(h('section',{class:'panel'}, h('h2',null,'Bilan de la saison'), recordEl(r),
     h('p',{class:'small muted',style:'margin:10px 0 0'}, 'Buts marqués ' + r.bp + ', encaissés ' + r.bc + '.')));
   const rows = seasonRows();
-  const keys = [['goals','Buts'],['assists','Passes'],['minutes','Minutes'],['games','Matchs'],['presence','Présence']];
+  const keys = [['goals','Buts'],['assists','Passes'],['minutes','Minutes'],['games','Matchs']];
+  if (!keys.some(k => k[0] === ui.sort)) ui.sort = 'goals';
   rows.sort((a,b) => ((b[ui.sort] ?? -1) - (a[ui.sort] ?? -1)) || byPos(a.p,b.p));
   const sorter = h('div',{class:'seg',role:'group','aria-label':'Trier par'}, keys.map(([k,lab]) =>
     h('button',{type:'button','aria-pressed':String(ui.sort === k),'data-testid':'sort-' + k,onclick(){ ui.sort = k; render(); }}, lab)));
   const th = (t, k) => h('th',{scope:'col','aria-sort': k && ui.sort === k ? 'descending' : null}, t);
   const table = h('table',{class:'stack','data-testid':'season-table'},
-    h('thead',null, h('tr',null, th('#'), th('Joueuse'), th('Buts','goals'), th('Passes','assists'), th('Min','minutes'), th('Matchs','games'), th('Présence','presence'), th('Cartons'))),
+    h('thead',null, h('tr',null, th('#'), th('Joueuse'), th('Buts','goals'), th('Passes','assists'), th('Min','minutes'), th('Matchs','games'), th('Cartons'))),
     h('tbody',null, rows.map((x,i) => h('tr',{'data-testid':'season-row','data-player':x.p.id},
       h('td',{class:'rk','data-label':'Rang'}, String(i+1)),
       h('td',{class:'nm','data-label':'Joueuse'}, fullName(x.p), ' ', h('span',{class:'small muted'}, posOf(x.p))),
@@ -1305,11 +1360,10 @@ function viewSeason(){
       h('td',{'data-label':'Passes','data-k':'assists'}, String(x.assists)),
       h('td',{'data-label':'Minutes','data-k':'minutes'}, String(x.minutes)),
       h('td',{'data-label':'Matchs joués','data-k':'games'}, String(x.games)),
-      h('td',{'data-label':'Présence match','data-k':'presence'}, x.presence == null ? '–' : x.presence + ' %'),
       h('td',{'data-label':'Cartons J / R'}, x.yellow + ' / ' + x.red)))));
   box.append(h('section',{class:'panel'}, h('h2',null,'Classement'), h('span',{class:'flabel'},'Trier par'), sorter,
     rows.length ? table : h('p',{class:'muted'},'Aucune joueuse active.'),
-    h('p',{class:'small muted',style:'margin-top:10px'},'Présence match : réponses Présente sur les convocations répondues.')));
+    h('p',{class:'small muted',style:'margin-top:10px'},'La présence se suit aux entraînements : onglet Séances.')));
   return box;
 }
 function ymd(d){ return d.getFullYear() + '-' + pad(d.getMonth()+1) + '-' + pad(d.getDate()); }
@@ -1340,13 +1394,14 @@ function sessionItem(t){
   const sub = st === 'annulee' ? (str(t.cancelReason) || 'Annulée')
     : names ? plural(names, 'présente nommée', 'présentes nommées') + (poll > names ? ', ' + poll + ' au sondage' : '')
     : poll ? poll + ' au sondage' : (str(t.date) >= todayStr() ? 'Présences à venir' : 'Présences non saisies');
-  return h('li',{class: str(t.date) < todayStr() ? 'past' : ''}, h('button',{type:'button',class:'item','data-testid':'training-item','data-date':str(t.date),onclick(){ if (ui.owner) trainingSheet(t); }},
+  return h('li',{class: str(t.date) < todayStr() ? 'past' : ''}, h('button',{type:'button',class:'item','data-testid':'training-item','data-date':str(t.date),onclick(){ ui.sessionId = t.id; render(); window.scrollTo(0,0); }},
     h('div',{class:'datebox','aria-hidden':'true'}, h('b',null, d ? String(d.getDate()) : '?'), h('span',null, d ? fMon.format(d) : '')),
     h('div',{class:'grow'}, h('div',{class:'t'}, str(t.theme) || 'Séance', t.virtual ? h('span',{class:'tag',style:'margin-left:6px'},'récurrente') : null),
       h('div',{class:'s'}, dLong(t.date), tFmt(t.time) ? ', ' + tFmt(t.time) : '', str(t.venue) ? ', ' + str(t.venue) : ''),
-      h('div',{class:'s'}, sub)), tTag(t)));
+      h('div',{class:'s'}, sub), planLine(t)), tTag(t)));
 }
 function viewTrainings(){
+  if (ui.sessionId){ const t = sessionsAll().find(x => x.id === ui.sessionId); if (t) return viewSession(t); ui.sessionId = null; }
   const box = h('div'); const t0 = todayStr();
   const rule = trainingRule();
   box.append(h('section',{class:'panel flat','data-testid':'training-rule'}, h('div',{class:'row between'},
@@ -1371,14 +1426,7 @@ function viewTrainings(){
       h('div',null, h('b',{style:'color:var(--bad)'}, String(canc.length)), canc.length > 1 ? 'Annulées' : 'Annulée'),
       h('div',null, h('b',null, avg ? avg.toLocaleString('fr-FR',{maximumFractionDigits:1}) : '–'), 'Présentes en moyenne')),
     h('p',{class:'small muted',style:'margin:10px 0 0'}, 'Moyenne sur les séances maintenues : nombre du sondage WhatsApp ou présentes cochées (le plus grand des deux).')));
-  const named = held.filter(t => tNames(t).length);
-  const att = activePlayers().map(p => { const n = named.filter(t => tNames(t).includes(p.id)).length; return {p, n, rate: named.length ? Math.round(n/named.length*100) : 0}; })
-    .sort((a,b) => b.rate - a.rate || byPos(a.p,b.p));
-  if (att.length) box.append(h('section',{class:'panel'}, h('h2',null,'Taux de présence par joueuse'),
-    h('p',{class:'small muted','data-testid':'attendance-note'}, named.length ? 'Calculé uniquement sur ' + plural(named.length,'séance maintenue','séances maintenues') + ' où les noms des présentes sont saisis. Les sondages WhatsApp ne donnent que le nombre.' : 'Aucune séance avec les noms des présentes : cochez-les dans une séance pour suivre chaque joueuse.'),
-    h('div',{'data-testid':'attendance-list'}, att.map(x => h('div',{class:'minrow','data-testid':'attendance-row','data-player':x.p.id,style:'grid-template-columns:1fr 64px'},
-      h('div',null, h('div',{style:'font-weight:600;overflow-wrap:anywhere'}, fullName(x.p), h('span',{class:'small muted'}, ' ' + x.n + '/' + named.length)), h('div',{class:'bar',style:'margin-top:6px'}, h('i',{style:'width:' + x.rate + '%'}))),
-      h('div',{style:'text-align:right;font-weight:700','data-testid':'attendance-rate'}, x.rate + ' %'))))));
+  box.append(attendancePanel());
   return box;
 }
 function ruleSheet(){
@@ -1435,8 +1483,9 @@ function trainingSheet(t){
     if (pc !== '' && (!Number.isInteger(pc) || pc < 0 || pc > 40)){ poll.setAttribute('aria-invalid','true'); err.textContent = 'Nombre au sondage : 0 à 40.'; poll.focus(); return; }
     const st = status || (date.value <= todayStr() ? 'maintenue' : 'prevue');
     const id = t && !t.virtual ? t.id : (IDX.trainings.has('t-' + date.value) ? uid() : 't-' + date.value);
-    Store.set('trainings', id, {date:date.value, time:time.value, venue:venue.value.trim().slice(0,80), theme:theme.value.trim().slice(0,60), status:st,
-      cancelReason: st === 'annulee' ? reason.value.trim().slice(0,100) : '', pollCount:pc, present:[...chosen].filter(x => IDX.players.has(x)), createdAt: t && t.createdAt ? t.createdAt : Date.now()});
+    const prev = IDX.trainings.get(id) || {};
+    Store.set('trainings', id, Object.assign({}, prev, {date:date.value, time:time.value, venue:venue.value.trim().slice(0,80), theme:theme.value.trim().slice(0,60), status:st,
+      cancelReason: st === 'annulee' ? reason.value.trim().slice(0,100) : '', pollCount:pc, present:[...chosen].filter(x => IDX.players.has(x)), callDone: prev.callDone === true || chosen.size > 0, createdAt: t && t.createdAt ? t.createdAt : Date.now()}));
     closeSheet(); toast(t && !t.virtual ? 'Séance modifiée' : 'Séance enregistrée');
   }
   const body = h('form',{'data-testid':'training-form',onsubmit(e){ e.preventDefault(); save(); }},
@@ -1454,6 +1503,618 @@ function trainingSheet(t){
     toast('Séance supprimée', () => Store.set('trainings', t.id, snap)); }},'Supprimer la séance'));
   openSheet(t ? (t.virtual ? 'Séance prévue' : 'Modifier la séance') : 'Nouvelle séance', body,
     [h('button',{type:'button',class:'btn quiet',onclick:closeSheet},'Annuler'), h('button',{type:'button',class:'btn','data-testid':'training-save',onclick:save}, t && !t.virtual ? 'Enregistrer' : 'Enregistrer la séance')]);
+}
+
+/* ---------- Présence aux entraînements ---------- */
+function callDone(t){ return t.callDone === true || tNames(t).length > 0; }
+function attendanceRows(){
+  const t0 = todayStr();
+  const counted = S.trainings.filter(t => str(t.date) <= t0 && tStatus(t) !== 'annulee' && tHeld(t) && callDone(t));
+  const rows = activePlayers().map(p => { const n = counted.filter(t => tNames(t).includes(p.id)).length; return {p, n, tot:counted.length, rate: counted.length ? Math.round(n/counted.length*100) : 0}; })
+    .sort((a,b) => b.rate - a.rate || b.n - a.n || byPos(a.p,b.p));
+  return {rows, counted};
+}
+function attendancePanel(){
+  const {rows, counted} = attendanceRows();
+  if (!rows.length) return null;
+  return h('section',{class:'panel','data-testid':'attendance-panel'}, h('h2',null,'Présence aux entraînements'),
+    h('p',{class:'small muted','data-testid':'attendance-note'}, counted.length
+      ? 'Séances présente sur ' + plural(counted.length,'séance maintenue','séances maintenues') + ' où l’appel a été fait. Les séances annulées ne comptent pas.'
+      : 'Aucun appel fait pour l’instant : ouvrez une séance et pointez les présentes.'),
+    h('ol',{class:'att','data-testid':'attendance-list'}, rows.map(x => h('li',{'data-testid':'attendance-row','data-player':x.p.id},
+      h('div',{class:'att-n'}, h('span',{class:'nm'}, fullName(x.p)), h('span',{class:'att-f','data-testid':'attendance-frac'}, x.n + '/' + x.tot)),
+      h('div',{class:'att-p','data-testid':'attendance-rate'}, x.rate + ' %'),
+      h('div',{class:'bar att-b','aria-hidden':'true'}, h('i',{style:'width:' + x.rate + '%'}))))));
+}
+
+/* ---------- Exercices (bibliothèque) ---------- */
+const CATS = ['échauffement','technique','tactique','sortie de pressing','défense/pressing','transitions','supériorité/infériorité','CPA','jeu réduit','match','physique','gardienne'];
+function catOf(v){ const x = str(v).trim().toLowerCase(); return CATS.find(c => c.toLowerCase() === x) || 'tactique'; }
+function catLabel(c){ c = catOf(c); if (c === 'supériorité/infériorité') return 'Supériorité/infériorité 5c4, 4c3'; if (c === 'CPA') return 'CPA'; return c.charAt(0).toUpperCase() + c.slice(1); }
+const clampN = (n, a, b) => Math.min(b, Math.max(a, n));
+const r1 = n => Math.round(n * 10) / 10;
+function numOr(v, f){ const n = typeof v === 'string' ? parseFloat(v) : v; return typeof n === 'number' && Number.isFinite(n) ? n : f; }
+function cut(v, max){ let x = Array.isArray(v) ? v.filter(y => typeof y === 'string' || typeof y === 'number').join('\n') : (typeof v === 'string' || typeof v === 'number') ? String(v) : ''; x = x.replace(/\r\n?/g,'\n').trim(); return x.length > max ? x.slice(0, max) : x; }
+function cutList(v, n, max){ const arr = Array.isArray(v) ? v : typeof v === 'string' ? v.split('\n') : []; return arr.map(x => cut(x, max).replace(/^[-•*\s]+/, '').trim()).filter(Boolean).slice(0, n); }
+const ITEM_KINDS = ['player','ball','cone','goal','zone'];
+const ARROW_TYPES = [['pass','Passe'],['run','Course'],['dribble','Conduite'],['shot','Tir']];
+function normDiagram(raw){
+  const d = raw && typeof raw === 'object' ? raw : {};
+  const court = d.court === 'half' ? 'half' : 'full'; const W = court === 'full' ? 40 : 20, H = 20;
+  const pt = (x, y) => { const nx = numOr(x, NaN), ny = numOr(y, NaN); return Number.isFinite(nx) && Number.isFinite(ny) ? [r1(clampN(nx,0,W)), r1(clampN(ny,0,H))] : null; };
+  const items = [];
+  (Array.isArray(d.items) ? d.items : []).forEach(o => {
+    if (items.length >= 16 || !o || typeof o !== 'object' || !ITEM_KINDS.includes(o.kind)) return;
+    const p = pt(o.x, o.y); if (!p) return; const [x, y] = p;
+    if (o.kind === 'player') items.push({kind:'player', team: ['A','B','gk'].includes(o.team) ? o.team : 'A', x, y, label: cut(o.label, 3)});
+    else if (o.kind === 'goal') items.push({kind:'goal', x, y, w: r1(clampN(numOr(o.w, 3), 1, 3))});
+    else if (o.kind === 'zone') items.push({kind:'zone', x: Math.min(x, W - .5), y: Math.min(y, H - .5), w: r1(clampN(numOr(o.w, 4), .5, Math.max(.5, W - x))), h: r1(clampN(numOr(o.h, 4), .5, Math.max(.5, H - y))), label: cut(o.label, 24)});
+    else items.push({kind:o.kind, x, y});
+  });
+  const arrows = [];
+  (Array.isArray(d.arrows) ? d.arrows : []).forEach(o => {
+    if (arrows.length >= 12 || !o || typeof o !== 'object') return;
+    const f = Array.isArray(o.from) ? pt(o.from[0], o.from[1]) : null, t = Array.isArray(o.to) ? pt(o.to[0], o.to[1]) : null;
+    if (!f || !t || (f[0] === t[0] && f[1] === t[1])) return;
+    arrows.push({from:f, to:t, type: ARROW_TYPES.some(a => a[0] === o.type) ? o.type : 'pass', step: Math.round(clampN(numOr(o.step, 1), 1, 12))});
+  });
+  return {court, items, arrows};
+}
+function normDrill(o){
+  o = o && typeof o === 'object' ? o : {};
+  return {title: cut(o.title, 80), category: catOf(o.category), duration: Math.round(clampN(numOr(o.duration, 15), 1, 120)),
+    players: cut(o.players, 30), equipment: cut(o.equipment, 120), objective: cut(o.objective, 600), rules: cut(o.rules, 1500),
+    keyPoints: cutList(o.keyPoints, 8, 200), variations: cutList(o.variations, 8, 200), explanation: cut(o.explanation, 2000), diagram: normDiagram(o.diagram)};
+}
+function D(id){ return IDX.drills.get(id) || null; }
+function drillsSorted(){ return S.drills.slice().sort((a,b) => CATS.indexOf(catOf(a.category)) - CATS.indexOf(catOf(b.category)) || str(a.title).localeCompare(str(b.title),'fr')); }
+function hasDiagram(d){ const g = normDiagram(d && d.diagram); return g.items.length + g.arrows.length > 0; }
+
+/* ---------- Schéma : rendu SVG ---------- */
+const REDUCED = () => { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch(e){ return false; } };
+function arrowGeom(a){
+  const k = 10; const [x1,y1] = [a.from[0]*k, a.from[1]*k], [x2,y2] = [a.to[0]*k, a.to[1]*k];
+  const L = Math.hypot(x2-x1, y2-y1) || 1; const ux = (x2-x1)/L, uy = (y2-y1)/L, nx = -uy, ny = ux;
+  return {x1,y1,x2,y2,L,ux,uy,nx,ny};
+}
+function arrowEl(a, i){
+  const g = arrowGeom(a); const {x1,y1,x2,y2,L,ux,uy,nx,ny} = g;
+  const head = a.type === 'shot' ? 11 : 8; const ex = x2 - ux*head*.8, ey = y2 - uy*head*.8;
+  const parts = [];
+  const C = '#FFFFFF';
+  if (a.type === 'dribble'){
+    let d = 'M' + x1.toFixed(1) + ' ' + y1.toFixed(1); const run = Math.max(0, L - head - 6); const n = Math.max(2, Math.round(run / 3));
+    for (let j = 1; j <= n; j++){ const t = run * j / n; const w = Math.sin(t / 12 * Math.PI * 2) * 3.2; d += 'L' + (x1 + ux*t + nx*w).toFixed(1) + ' ' + (y1 + uy*t + ny*w).toFixed(1); }
+    d += 'L' + ex.toFixed(1) + ' ' + ey.toFixed(1);
+    parts.push(s('path',{d,fill:'none',stroke:C,'stroke-width':2,'stroke-linejoin':'round'}));
+  } else if (a.type === 'shot'){
+    [-2.2, 2.2].forEach(o => parts.push(s('line',{x1:x1+nx*o,y1:y1+ny*o,x2:ex+nx*o,y2:ey+ny*o,stroke:C,'stroke-width':1.8})));
+  } else {
+    parts.push(s('line',{x1,y1,x2:ex,y2:ey,stroke:C,'stroke-width':2,'stroke-dasharray': a.type === 'run' ? '5 4' : null}));
+  }
+  parts.push(s('polygon',{points:[[x2,y2],[x2-ux*head+nx*head*.5, y2-uy*head+ny*head*.5],[x2-ux*head-nx*head*.5, y2-uy*head-ny*head*.5]].map(p => p.map(v => v.toFixed(1)).join(',')).join(' '),fill: a.type === 'shot' ? '#E3191B' : C, stroke: a.type === 'shot' ? C : 'none','stroke-width':1}));
+  const mx = x1 + ux*L*.45 + nx*9, my = y1 + uy*L*.45 + ny*9;
+  parts.push(s('circle',{cx:mx,cy:my,r:6.5,fill:'#E3191B',stroke:'#fff','stroke-width':1.2}), s('text',{x:mx,y:my+3.3,'text-anchor':'middle','font-size':9.5,'font-weight':800,'font-family':'Barlow, sans-serif',fill:'#fff',text:String(a.step)}));
+  return s('g',{class:'arw','data-a':i,'data-step':a.step,'data-type':a.type}, parts);
+}
+function itemEl(it, i){
+  const k = 10, x = it.x*k, y = it.y*k;
+  if (it.kind === 'player'){
+    const fill = it.team === 'A' ? '#E3191B' : it.team === 'B' ? '#FFFFFF' : '#111111';
+    const stroke = it.team === 'A' ? '#FFFFFF' : it.team === 'B' ? '#1A1A1A' : '#E3191B';
+    return s('g',{'data-i':i,'data-kind':'player','data-team':it.team}, s('circle',{cx:x,cy:y,r:9,fill,stroke,'stroke-width':it.team === 'gk' ? 2.6 : 1.6}),
+      s('text',{x,y:y+3.6,'text-anchor':'middle','font-size':str(it.label).length > 2 ? 7.5 : 10,'font-weight':800,'font-family':'Barlow, sans-serif',fill: it.team === 'B' ? '#1A1A1A' : '#fff',text:str(it.label)}));
+  }
+  if (it.kind === 'ball') return s('g',{'data-i':i,'data-kind':'ball'}, s('circle',{cx:x,cy:y,r:4.6,fill:'#fff',stroke:'#111','stroke-width':1.4}), s('circle',{cx:x,cy:y,r:1.7,fill:'#111'}));
+  if (it.kind === 'cone') return s('g',{'data-i':i,'data-kind':'cone'}, s('polygon',{points:`${x},${y-6} ${x-5},${y+4} ${x+5},${y+4}`,fill:'#FF9F1C',stroke:'#fff','stroke-width':.8}));
+  if (it.kind === 'goal'){ const hh = it.w*k/2; const dir = it.x <= 20 ? -1 : 1; return s('g',{'data-i':i,'data-kind':'goal'}, s('path',{d:`M${x} ${y-hh}h${dir*7}v${hh*2}h${-dir*7}`,fill:'rgba(255,255,255,.12)',stroke:'#fff','stroke-width':2.4})); }
+  if (it.kind === 'zone') return s('g',{'data-i':i,'data-kind':'zone'}, s('rect',{x,y,width:it.w*k,height:it.h*k,rx:2,fill:'rgba(227,25,27,.16)',stroke:'rgba(255,255,255,.75)','stroke-width':1.2,'stroke-dasharray':'4 3'}),
+    str(it.label) ? s('text',{x:x+3,y:y+10,'font-size':8.5,'font-weight':700,'font-family':'Barlow, sans-serif',fill:'#fff',text:str(it.label)}) : null);
+  return null;
+}
+function courtLines(court){
+  const W = court === 'full' ? 400 : 200, H = 200;
+  const area = 'M0 25A60 60 0 0 1 60 85L60 115A60 60 0 0 1 0 175';
+  const g = s('g',{fill:'none',stroke:'#fff','stroke-width':1.6,'stroke-opacity':.9},
+    s('rect',{x:0,y:0,width:W,height:H}), s('path',{d:area}), s('rect',{x:-9,y:85,width:9,height:30,'stroke-width':2.2}));
+  const spots = [[60,100],[100,100]];
+  if (court === 'full'){
+    g.append(s('path',{d:'M200 0V200'}), s('circle',{cx:200,cy:100,r:30}), s('path',{d:'M400 25A60 60 0 0 0 340 85L340 115A60 60 0 0 0 400 175'}), s('rect',{x:400,y:85,width:9,height:30,'stroke-width':2.2}));
+    spots.push([200,100],[340,100],[300,100]);
+  } else g.append(s('path',{d:'M200 70A30 30 0 0 0 200 130'}));
+  return [g, s('g',{fill:'#fff'}, spots.map(([cx,cy]) => s('circle',{cx,cy,r:1.8})))];
+}
+function renderDiagram(raw, opts){
+  opts = opts || {}; const d = normDiagram(raw); const W = d.court === 'full' ? 400 : 200;
+  const svg = s('svg',{class:'dg',viewBox:`-16 -12 ${W+32} 224`,role:'img','aria-label': opts.label || ('Schéma de l’exercice, ' + (d.court === 'full' ? 'terrain entier' : 'demi-terrain') + ', ' + plural(d.items.filter(x => x.kind === 'player').length,'joueuse','joueuses') + ', ' + plural(d.arrows.length,'flèche','flèches')),'data-testid': opts.testid || 'diagram','data-court':d.court},
+    s('rect',{x:-16,y:-12,width:W+32,height:224,fill:'#1B1B1B'}),
+    s('rect',{x:0,y:0,width:W,height:200,fill:'#262626'}),
+    s('g',{fill:'rgba(227,25,27,.22)'}, s('path',{d:'M0 25A60 60 0 0 1 60 85L60 115A60 60 0 0 1 0 175Z'}), d.court === 'full' ? s('path',{d:'M400 25A60 60 0 0 0 340 85L340 115A60 60 0 0 0 400 175Z'}) : null),
+    courtLines(d.court),
+    s('g',{class:'zones'}, d.items.map((it,i) => it.kind === 'zone' ? itemEl(it,i) : null)),
+    s('g',{class:'arrows'}, d.arrows.map(arrowEl)),
+    s('g',{class:'items'}, d.items.map((it,i) => it.kind !== 'zone' ? itemEl(it,i) : null)));
+  if (opts.extra) svg.append(opts.extra);
+  return svg;
+}
+function animateDiagram(svg, raw, btn){
+  const d = normDiagram(raw); if (!d.arrows.length || REDUCED()) return;
+  const steps = [...new Set(d.arrows.map(a => a.step))].sort((a,b) => a-b);
+  const groups = [...svg.querySelectorAll('.arw')];
+  const layer = s('g',{class:'anim'}); svg.append(layer);
+  if (btn){ btn.disabled = true; btn.textContent = 'Animation…'; }
+  const finish = () => { groups.forEach(g => g.removeAttribute('opacity')); layer.remove(); svg.dataset.anim = 'done'; if (btn && btn.isConnected){ btn.disabled = false; btn.textContent = 'Rejouer'; } };
+  let si = 0;
+  const runStep = () => {
+    if (!svg.isConnected) return finish();
+    if (si >= steps.length) return finish();
+    const st = steps[si]; svg.dataset.anim = 'step-' + st;
+    groups.forEach(g => { const v = int(g.dataset.step); g.setAttribute('opacity', v < st ? '.45' : v === st ? '1' : '.12'); });
+    const movers = d.arrows.filter(a => a.step === st).map(a => {
+      const m = a.type === 'run' ? s('circle',{r:8,fill:'none',stroke:'#FFD23F','stroke-width':2.4}) : s('circle',{r:4.6,fill:'#FFD23F',stroke:'#111','stroke-width':1.2});
+      layer.append(m); return {a, m};
+    });
+    const t0 = performance.now(), dur = 950;
+    const tick = now => {
+      if (!svg.isConnected) return finish();
+      const p = Math.min(1, (now - t0) / dur); const e = p < .5 ? 2*p*p : 1 - Math.pow(-2*p + 2, 2) / 2;
+      movers.forEach(({a, m}) => { m.setAttribute('cx', ((a.from[0] + (a.to[0]-a.from[0])*e) * 10).toFixed(1)); m.setAttribute('cy', ((a.from[1] + (a.to[1]-a.from[1])*e) * 10).toFixed(1)); });
+      if (p < 1) requestAnimationFrame(tick); else { setTimeout(() => { layer.replaceChildren(); si++; runStep(); }, 250); }
+    };
+    requestAnimationFrame(tick);
+  };
+  runStep();
+}
+function diagramBlock(raw, opts){
+  opts = opts || {}; const d = normDiagram(raw);
+  const svg = renderDiagram(d, {testid: opts.testid});
+  const box = h('div',{class:'dg-box'}, svg);
+  if (d.arrows.length){
+    const reduced = REDUCED();
+    const b = h('button',{type:'button',class:'btn quiet','data-testid':'diagram-animate',disabled:reduced,onclick(e){ animateDiagram(svg, d, e.currentTarget); }}, icon('M8 5v14l11-7z'), 'Animer les étapes');
+    box.append(h('div',{class:'row',style:'margin-top:8px'}, b, reduced ? h('span',{class:'small muted grow'},'Animation coupée : mouvement réduit activé sur cet appareil.') : h('span',{class:'small muted grow'}, plural(new Set(d.arrows.map(a => a.step)).size,'étape','étapes'))));
+  }
+  return box;
+}
+function diagramLegend(){
+  const it = (svgKids, t) => h('span',{class:'lg'}, s('svg',{viewBox:'0 0 30 14','aria-hidden':'true'}, svgKids), t);
+  return h('div',{class:'legend','aria-hidden':'true'},
+    it(s('line',{x1:2,y1:7,x2:28,y2:7,stroke:'currentColor','stroke-width':2}), 'Passe'),
+    it(s('line',{x1:2,y1:7,x2:28,y2:7,stroke:'currentColor','stroke-width':2,'stroke-dasharray':'4 3'}), 'Course'),
+    it(s('path',{d:'M2 7q3.5-5 7 0t7 0 7 0 5 0',fill:'none',stroke:'currentColor','stroke-width':2}), 'Conduite'),
+    it([s('line',{x1:2,y1:5,x2:28,y2:5,stroke:'currentColor','stroke-width':1.6}), s('line',{x1:2,y1:9,x2:28,y2:9,stroke:'currentColor','stroke-width':1.6})], 'Tir'));
+}
+
+/* ---------- Schéma : éditeur ---------- */
+const TOOLS = [
+  ['move','Déplacer', s => s('path',{d:'M15 1v12M8 7h14M15 1l-2 2m2-2 2 2M15 13l-2-2m2 2 2-2M8 7l2-2m-2 2 2 2M22 7l-2-2m2 2-2 2',stroke:'currentColor','stroke-width':1.6,fill:'none'})],
+  ['A','Joueuse A', s => s('circle',{cx:15,cy:7,r:6,fill:'#E3191B',stroke:'#fff','stroke-width':1})],
+  ['B','Joueuse B', s => s('circle',{cx:15,cy:7,r:6,fill:'#fff',stroke:'#1A1A1A','stroke-width':1.4})],
+  ['gk','Gardienne', s => s('circle',{cx:15,cy:7,r:6,fill:'#111',stroke:'#E3191B','stroke-width':2})],
+  ['ball','Ballon', s => s('circle',{cx:15,cy:7,r:4.5,fill:'#fff',stroke:'#111','stroke-width':1.4})],
+  ['cone','Plot', s => s('polygon',{points:'15,1 9,13 21,13',fill:'#FF9F1C'})],
+  ['pass','Passe', s => s('line',{x1:3,y1:7,x2:27,y2:7,stroke:'currentColor','stroke-width':2})],
+  ['run','Course', s => s('line',{x1:3,y1:7,x2:27,y2:7,stroke:'currentColor','stroke-width':2,'stroke-dasharray':'4 3'})],
+  ['dribble','Conduite', s => s('path',{d:'M2 7q3.5-5 7 0t7 0 7 0 5 0',fill:'none',stroke:'currentColor','stroke-width':2})],
+  ['shot','Tir', s => [s('line',{x1:3,y1:5,x2:27,y2:5,stroke:'currentColor','stroke-width':1.6}), s('line',{x1:3,y1:9,x2:27,y2:9,stroke:'currentColor','stroke-width':1.6})]],
+  ['erase','Effacer', s => s('path',{d:'M9 1l12 12M21 1 9 13',stroke:'currentColor','stroke-width':2})]
+];
+function editorSheet(raw, done, cancel){
+  let d = JSON.parse(JSON.stringify(normDiagram(raw)));
+  let tool = 'move', step = Math.max(1, ...d.arrows.map(a => a.step)), pending = null, drag = null, preview = null;
+  const undo = [];
+  const W = () => d.court === 'full' ? 40 : 20;
+  const snap = () => { undo.push(JSON.stringify(d)); if (undo.length > 60) undo.shift(); undoBtn.disabled = false; };
+  const hint = h('p',{class:'small muted',role:'status','data-testid':'editor-hint',style:'margin:6px 0 0'});
+  const wrap = h('div',{class:'ed','data-testid':'editor-court'});
+  const stepLab = h('b',{'data-testid':'editor-step'});
+  const undoBtn = h('button',{type:'button',class:'btn quiet','data-testid':'editor-undo',disabled:true,onclick(){ if (!undo.length) return; d = JSON.parse(undo.pop()); undoBtn.disabled = !undo.length; pending = null; draw(); }}, icon('M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3'),'Annuler');
+  const hints = {move:'Glissez une joueuse, le ballon ou le bout d’une flèche pour le déplacer.', erase:'Touchez un élément ou une flèche pour l’effacer.'};
+  function draw(){
+    let extra = null;
+    if (pending || preview){ extra = s('g',{'pointer-events':'none'}); if (pending) extra.append(s('circle',{cx:pending[0]*10,cy:pending[1]*10,r:5,fill:'none',stroke:'#FFD23F','stroke-width':2})); if (preview) extra.append(arrowEl(preview, -1)); }
+    const svg = renderDiagram(d, {testid:'editor-svg', extra});
+    if (tool === 'move') d.arrows.forEach((a,i) => [a.from, a.to].forEach((p,e) => svg.append(s('circle',{cx:p[0]*10,cy:p[1]*10,r:5,fill:'rgba(255,210,63,.35)',stroke:'#FFD23F','stroke-width':1.2,'data-h':i + ':' + e}))));
+    wrap.replaceChildren(svg);
+    stepLab.textContent = 'Étape ' + step;
+    const t = TOOLS.find(x => x[0] === tool);
+    hint.textContent = hints[tool] || (ARROW_TYPES.some(a => a[0] === tool) ? (pending ? 'Touchez le point d’arrivée.' : 'Glissez du départ à l’arrivée, ou touchez deux points. Flèche ' + t[1].toLowerCase() + ', étape ' + step + '.') : 'Touchez le terrain pour poser : ' + t[1].toLowerCase() + '.');
+  }
+  function toM(e){ const svg = wrap.querySelector('svg'); const m = svg.getScreenCTM(); if (!m) return [0,0]; const pt = svg.createSVGPoint(); pt.x = e.clientX; pt.y = e.clientY; const p = pt.matrixTransform(m.inverse()); return [r1(clampN(p.x/10, 0, W())), r1(clampN(p.y/10, 0, 20))]; }
+  function nextLabel(team){ if (team === 'gk') return 'G'; return String(d.items.filter(x => x.kind === 'player' && x.team === team).length + 1); }
+  function addItem(p){
+    if (d.items.length >= 16){ toast('16 éléments maximum sur un schéma.'); return; }
+    snap();
+    if (['A','B','gk'].includes(tool)) d.items.push({kind:'player', team:tool, x:p[0], y:p[1], label:nextLabel(tool)});
+    else d.items.push({kind:tool, x:p[0], y:p[1]});
+  }
+  function addArrow(a, b){
+    if (Math.hypot(a[0]-b[0], a[1]-b[1]) < .6) return false;
+    if (d.arrows.length >= 12){ toast('12 flèches maximum sur un schéma.'); return true; }
+    snap(); d.arrows.push({from:a, to:b, type:tool, step}); return true;
+  }
+  wrap.addEventListener('pointerdown', e => {
+    if (e.button > 0) return;
+    const p = toM(e); const hit = e.target.closest && e.target.closest('[data-i],[data-h],[data-a]');
+    if (tool === 'erase'){
+      if (hit && hit.dataset.i != null){ snap(); d.items.splice(int(hit.dataset.i), 1); draw(); }
+      else if (hit && hit.dataset.a != null && int(hit.dataset.a) >= 0){ snap(); d.arrows.splice(int(hit.dataset.a), 1); draw(); }
+      return;
+    }
+    const isArrow = ARROW_TYPES.some(a => a[0] === tool);
+    if (!isArrow && hit && hit.dataset.h != null){ const [i, end] = hit.dataset.h.split(':').map(Number); snap(); drag = {h:i, end}; }
+    else if (!isArrow && hit && hit.dataset.i != null){ snap(); drag = {i:int(hit.dataset.i), moved:false}; }
+    else if (isArrow){ if (pending){ if (addArrow(pending, p)) pending = null; draw(); return; } drag = {arrow:p}; }
+    else if (tool !== 'move'){ addItem(p); draw(); return; }
+    else return;
+    e.preventDefault();
+    try { wrap.setPointerCapture(e.pointerId); } catch(err){}
+  });
+  wrap.addEventListener('pointermove', e => {
+    if (!drag) return; const p = toM(e);
+    if (drag.i != null){ const it = d.items[drag.i]; if (!it) return; it.x = it.kind === 'zone' ? Math.min(p[0], W() - it.w) : p[0]; it.y = it.kind === 'zone' ? Math.min(p[1], 20 - it.h) : p[1]; drag.moved = true; }
+    else if (drag.h != null){ const a = d.arrows[drag.h]; if (a) a[drag.end ? 'to' : 'from'] = p; }
+    else if (drag.arrow){ preview = Math.hypot(p[0]-drag.arrow[0], p[1]-drag.arrow[1]) > .6 ? {from:drag.arrow, to:p, type:tool, step} : null; }
+    draw();
+  });
+  const end = e => {
+    if (!drag) return; const p = toM(e);
+    if (drag.arrow){ if (!addArrow(drag.arrow, p)) pending = drag.arrow; }
+    else if (drag.i != null && !drag.moved && e.type === 'pointerup') undo.pop();
+    drag = null; preview = null; undoBtn.disabled = !undo.length; draw();
+  };
+  wrap.addEventListener('pointerup', end); wrap.addEventListener('pointercancel', end);
+  const pal = h('div',{class:'pal',role:'radiogroup','aria-label':'Outil'}, TOOLS.map(([k, l, ic]) => h('button',{type:'button',role:'radio','aria-checked':String(k === tool),'aria-pressed':String(k === tool),'data-testid':'tool-' + k,onclick(e){
+    tool = k; pending = null; [...pal.children].forEach(b => { const on = b === e.currentTarget; b.setAttribute('aria-pressed', String(on)); b.setAttribute('aria-checked', String(on)); }); draw(); }},
+    s('svg',{viewBox:'0 0 30 14','aria-hidden':'true',overflow:'visible'}, ic(s)), h('span',null,l))));
+  const courtSeg = segRadio('Terrain', [['full','Terrain entier'],['half','Demi-terrain']], d.court, v => {
+    if (v === d.court) return; snap(); d = normDiagram(Object.assign({}, d, {court:v})); pending = null; draw(); });
+  const stepper = h('div',{class:'row stepper'},
+    h('button',{type:'button',class:'iconbtn','aria-label':'Étape précédente','data-testid':'step-minus',onclick(){ step = Math.max(1, step - 1); draw(); }}, icon('M5 12h14')),
+    stepLab,
+    h('button',{type:'button',class:'iconbtn','aria-label':'Étape suivante','data-testid':'step-plus',onclick(){ step = Math.min(12, step + 1); draw(); }}, icon('M12 5v14M5 12h14')),
+    h('span',{class:'small muted grow'},'pour les prochaines flèches'));
+  const tools2 = h('div',{class:'row',style:'margin-top:8px'}, undoBtn,
+    h('button',{type:'button',class:'btn quiet','data-testid':'editor-clear',onclick(){ if (!d.items.length && !d.arrows.length) return; snap(); d.items = []; d.arrows = []; pending = null; draw(); }},'Tout effacer'));
+  draw();
+  openSheet('Schéma de l’exercice', h('div',{'data-testid':'editor'}, courtSeg, wrap, hint, pal, stepper, tools2,
+    h('p',{class:'small muted',style:'margin:8px 0 0'},'Les flèches d’une même étape partent en même temps quand on anime le schéma.')),
+    [h('button',{type:'button',class:'btn quiet',onclick(){ cancel(); }},'Annuler'), h('button',{type:'button',class:'btn','data-testid':'editor-done',onclick(){ done(normDiagram(d)); }},'Valider le schéma')], 'editor-sheet');
+}
+
+/* ---------- Coach IA (client) ---------- */
+const AI_OFF = 'Le Coach IA fonctionne dans la version en ligne, une fois connecté avec un compte staff. Ici les données restent sur cet appareil.';
+function aiClient(){ return Store.backend === 'supabase' && sb && sb.functions && typeof sb.functions.invoke === 'function' ? sb : null; }
+async function aiInvoke(body){
+  const c = aiClient(); if (!c) throw new Error(AI_OFF);
+  let res;
+  try { res = await Promise.race([c.functions.invoke('drill-ai', {body}), new Promise((_, rej) => setTimeout(() => rej(new Error('__timeout')), 60000))]); }
+  catch(e){ throw new Error(String(e && e.message) === '__timeout' ? 'L’IA met trop de temps à répondre. Réessaie.' : 'Connexion à l’IA impossible. Vérifie ton réseau.'); }
+  const data = res && res.data, error = res && res.error;
+  if (error){
+    const ctx = error.context; const st = ctx && typeof ctx.status === 'number' ? ctx.status : 0; let msg = '';
+    try { if (ctx && typeof ctx.json === 'function'){ const j = await ctx.json(); msg = str(j && j.error); } } catch(e){}
+    if (st === 503) throw new Error('IA non configurée : la clé API manque dans les secrets Supabase de la fonction drill-ai.');
+    if (st === 429) throw new Error(msg ? msg.slice(0,160) : 'Quota de l’IA atteint. Réessaie dans quelques minutes.');
+    if (st === 401) throw new Error('Session expirée : reconnecte-toi puis réessaie.');
+    if (st === 403) throw new Error('Ce compte n’a pas accès au Coach IA.');
+    if (!st) throw new Error('Connexion à l’IA impossible. Vérifie ton réseau.');
+    throw new Error(msg ? msg.slice(0,160) : 'L’IA n’a pas pu répondre (erreur ' + st + '). Réessaie.');
+  }
+  let out = data; if (typeof out === 'string'){ try { out = JSON.parse(out); } catch(e){ out = null; } }
+  if (!out || typeof out !== 'object' || Array.isArray(out)) throw new Error('Réponse de l’IA illisible. Réessaie.');
+  if (out.error) throw new Error(str(out.error).slice(0,160));
+  return out;
+}
+function aiContext(duree){ return {niveau:'R1 féminine', effectif:activePlayers().length, duree: duree || null}; }
+
+/* ---------- Fiche exercice ---------- */
+function lines(v){ return Array.isArray(v) ? v.join('\n') : str(v); }
+function drillView(dr, ctx){
+  const d = normDrill(dr); ctx = ctx || {};
+  const sec = (title, body) => body ? h('section',{class:'fsec'}, h('h3',null,title), body) : null;
+  const para = v => str(v) ? h('p',{class:'pre'}, str(v)) : null;
+  const ul = arr => arr.length ? h('ul',{class:'bul'}, arr.map(x => h('li',null,x))) : null;
+  const meta = [catLabel(d.category), d.duration + ' min', d.players ? d.players + ' joueuses' : null].filter(Boolean);
+  const body = h('div',{'data-testid':'drill-view'},
+    h('div',{class:'row',style:'gap:6px;margin:0 0 10px'}, meta.map((m,i) => h('span',{class:'tag' + (i === 0 ? ' cat' : '')}, m))),
+    hasDiagram(d) ? [diagramBlock(d.diagram), diagramLegend()] : h('p',{class:'muted small'},'Pas encore de schéma.'),
+    sec('Objectif', para(d.objective)),
+    d.equipment ? sec('Matériel', para(d.equipment)) : null,
+    sec('Consignes et règles', para(d.rules)),
+    sec('Points clés à surveiller', ul(d.keyPoints)),
+    sec('Variantes et progressions', ul(d.variations)),
+    sec('Comment l’expliquer aux joueuses', para(d.explanation)));
+  openSheet(d.title || 'Exercice', body, [
+    h('button',{type:'button',class:'btn quiet',onclick:closeSheet},'Fermer'),
+    ui.owner ? h('button',{type:'button',class:'btn','data-testid':'drill-edit',onclick(){ drillSheet(dr, ctx); }},'Modifier') : null], 'drill-view-sheet');
+}
+function drillSheet(dr, ctx){
+  ctx = ctx || {};
+  const st = ctx.draft || Object.assign({id: dr ? dr.id : null}, normDrill(dr || {category: ctx.category || 'tactique', duration:15}), {desc:''});
+  const ta = (v, rows, max, ph) => h('textarea',{class:'inp',rows,maxlength:max,value:v,placeholder:ph || null});
+  const title = h('input',{class:'inp',type:'text',maxlength:80,value:st.title,placeholder:'Rondo 4c2, sortie de pressing…'});
+  const cat = h('select',{class:'inp',value:st.category}, CATS.map(c => h('option',{value:c}, catLabel(c))));
+  const dur = h('input',{class:'inp',type:'number',inputmode:'numeric',min:1,max:120,value:String(st.duration)});
+  const players = h('input',{class:'inp',type:'text',maxlength:30,value:st.players,placeholder:'8 à 12'});
+  const equip = h('input',{class:'inp',type:'text',maxlength:120,value:st.equipment,placeholder:'Plots, chasubles, 2 mini-buts'});
+  const obj = ta(st.objective, 2, 600, 'Pourquoi cet exercice ? Ce que les joueuses doivent progresser.');
+  const rules = ta(st.rules, 3, 1500);
+  const kp = ta(lines(st.keyPoints), 3, 1700, 'Un point par ligne');
+  const vars = ta(lines(st.variations), 3, 1700, 'Une variante par ligne');
+  const expl = ta(st.explanation, 4, 2000, '1. But  2. Règles  3. Démonstration  4. Points clés  5. Progression');
+  const desc = h('textarea',{class:'inp',rows:3,maxlength:2000,value:st.desc || '',placeholder:'Ex. : 4c3 sur demi-terrain, sortie de pressing depuis la gardienne, l’équipe rouge doit franchir la ligne médiane en conduite.','data-testid':'ai-desc'});
+  const err = h('p',{class:'err',role:'alert'});
+  const read = () => Object.assign(st, {title:title.value.trim(), category:cat.value, duration:int(dur.value) || 15, players:players.value.trim(), equipment:equip.value.trim(),
+    objective:obj.value.trim(), rules:rules.value.trim(), keyPoints:cutList(kp.value, 8, 200), variations:cutList(vars.value, 8, 200), explanation:expl.value.trim(), desc:desc.value});
+  const prevBox = h('div',{'data-testid':'drill-diagram'});
+  const drawPrev = () => prevBox.replaceChildren(hasDiagram(st) ? diagramBlock(st.diagram) : h('div',{class:'dg-empty'}, renderDiagram({court:'full'},{testid:'diagram-blank',label:'Terrain vide'}), h('p',{class:'small muted'},'Pas encore de schéma : dessinez-le ou demandez-le à l’IA.')));
+  drawPrev();
+  const editBtn = h('button',{type:'button',class:'btn ghost block','data-testid':'diagram-edit',onclick(){ read(); editorSheet(st.diagram, g => { st.diagram = g; drillSheet(dr, Object.assign({}, ctx, {draft:st})); }, () => drillSheet(dr, Object.assign({}, ctx, {draft:st}))); }}, hasDiagram(st) ? 'Modifier le schéma' : 'Dessiner le schéma');
+  // IA
+  const client = aiClient();
+  const aiMsg = h('p',{class:'small','data-testid':'ai-status',role:'status'});
+  const aiBtn = h('button',{type:'button',class:'btn block','data-testid':'ai-draw',disabled:!client,async onclick(e){
+    const b = e.currentTarget; const text = desc.value.trim();
+    if (text.length < 10){ aiMsg.className = 'err'; aiMsg.textContent = 'Décris l’exercice en une ou deux phrases (10 caractères minimum).'; desc.focus(); return; }
+    b.disabled = true; b.setAttribute('aria-busy','true'); b.textContent = 'L’IA dessine l’exercice…'; aiMsg.className = 'small muted'; aiMsg.textContent = 'Compter 10 à 30 secondes.';
+    try {
+      const out = await aiInvoke({mode:'drill', description:text.slice(0,2000), context:aiContext(int(dur.value) || null)});
+      const n = normDrill(out);
+      title.value = n.title; cat.value = n.category; dur.value = String(n.duration); obj.value = n.objective; rules.value = n.rules;
+      kp.value = n.keyPoints.join('\n'); vars.value = n.variations.join('\n'); expl.value = n.explanation;
+      if (n.diagram.items.length || n.diagram.arrows.length) st.diagram = n.diagram;
+      read(); drawPrev(); editBtn.textContent = hasDiagram(st) ? 'Modifier le schéma' : 'Dessiner le schéma';
+      aiMsg.className = 'info'; aiMsg.textContent = 'Fiche remplie par l’IA. Relisez et corrigez avant d’enregistrer.';
+    } catch(ex){ aiMsg.className = 'alert bad'; aiMsg.textContent = errText(ex); }
+    if (b.isConnected){ b.disabled = false; b.removeAttribute('aria-busy'); b.textContent = 'Dessiner avec l’IA'; }
+  }}, 'Dessiner avec l’IA');
+  const ai = h('section',{class:'ai','data-testid':'ai-box'}, h('h3',null,'Coach IA'),
+    field('Décris l’exercice', desc), aiBtn, client ? null : h('p',{class:'small muted','data-testid':'ai-off',style:'margin:8px 0 0'}, AI_OFF), aiMsg);
+  function save(){
+    read();
+    [title, obj].forEach(x => x.removeAttribute('aria-invalid'));
+    if (!st.title){ title.setAttribute('aria-invalid','true'); err.textContent = 'Donnez un titre à l’exercice.'; title.focus(); return; }
+    if (!st.objective){ obj.setAttribute('aria-invalid','true'); err.textContent = 'L’objectif est obligatoire : pourquoi faire cet exercice ?'; obj.focus(); return; }
+    const id = st.id || uid(); const prev = st.id ? D(st.id) : null;
+    const rec = normDrill(st);
+    Store.set('drills', id, Object.assign(rec, {createdAt: prev && prev.createdAt ? prev.createdAt : Date.now(), updatedAt: Date.now()}));
+    if (ctx.addTo) addToPlan(ctx.addTo, id);
+    closeSheet(); toast(prev ? 'Exercice modifié' : ctx.addTo ? 'Exercice créé et ajouté à la séance' : 'Exercice enregistré');
+  }
+  const body = h('form',{'data-testid':'drill-form',onsubmit(e){ e.preventDefault(); save(); }}, ai,
+    field('Titre', title, 'drill-title'), field('Catégorie', cat, 'drill-category'),
+    h('div',{class:'grid2'}, field('Durée (min)', dur, 'drill-duration'), field('Joueuses', players, 'drill-players')), field('Matériel', equip, 'drill-equipment'),
+    field('Objectif, pourquoi (obligatoire)', obj, 'drill-objective'),
+    h('span',{class:'flabel'},'Schéma'), prevBox, editBtn, h('div',{style:'height:12px'}),
+    field('Consignes et règles', rules, 'drill-rules'), field('Points clés coach', kp, 'drill-keypoints'), field('Variantes et progressions', vars, 'drill-variations'),
+    field('Comment l’expliquer aux joueuses', expl, 'drill-explanation'), err,
+    h('button',{type:'submit',class:'sr',tabindex:'-1'},'Enregistrer'));
+  if (st.id && D(st.id)) body.append(h('button',{type:'button',class:'btn danger block','data-testid':'drill-delete',onclick(){
+    const snapD = Object.assign({}, D(st.id)); Store.remove('drills', st.id); closeSheet(); toast('Exercice supprimé', () => Store.set('drills', st.id, snapD)); }},'Supprimer l’exercice'));
+  openSheet(st.id ? 'Modifier l’exercice' : 'Nouvel exercice', body,
+    [h('button',{type:'button',class:'btn quiet',onclick:closeSheet},'Annuler'), h('button',{type:'button',class:'btn','data-testid':'drill-save',onclick:save},'Enregistrer')], 'drill-sheet');
+}
+function drillThumb(d){ return h('div',{class:'thumb','aria-hidden':'true'}, renderDiagram(d.diagram, {testid:'drill-thumb'})); }
+function drillItem(d, onclick, testid){
+  return h('button',{type:'button',class:'item','data-testid':testid || 'drill-item','data-drill':d.id,onclick},
+    drillThumb(d), h('div',{class:'grow'}, h('div',{class:'t'}, str(d.title) || 'Exercice'), h('div',{class:'s'}, catLabel(d.category) + ', ' + Math.round(clampN(numOr(d.duration,15),1,120)) + ' min')));
+}
+function viewDrills(){
+  const box = h('div'); const all = drillsSorted();
+  box.append(h('div',{class:'row between',style:'margin-bottom:12px'}, h('p',{class:'muted',style:'margin:0'}, plural(all.length,'exercice','exercices') + ' dans la bibliothèque'),
+    ui.owner ? h('button',{type:'button',class:'btn','data-testid':'new-drill',onclick(){ drillSheet(null); }}, icon('M12 5v14M5 12h14'),'Nouvel exercice') : null));
+  if (!all.length){
+    box.append(h('div',{class:'panel empty','data-testid':'drills-empty'}, courtMini(), h('h2',null,'Bibliothèque vide'),
+      h('p',{class:'muted'},'Chaque exercice garde son objectif, ses consignes, son schéma et la façon de l’expliquer. Vous le réutilisez ensuite dans vos séances.'),
+      h('div',{class:'row'}, ui.owner ? h('button',{type:'button',class:'btn',onclick(){ drillSheet(null); }},'Créer un exercice') : null,
+        ui.owner ? h('button',{type:'button',class:'btn ghost','data-testid':'seed-drills',onclick:seedDrills},'Charger 4 exercices d’exemple') : null)));
+    return box;
+  }
+  const f = CATS.includes(ui.drillCat) ? ui.drillCat : '';
+  box.append(field('Catégorie', h('select',{class:'inp','data-testid':'drill-filter',value:f,onchange(e){ ui.drillCat = e.target.value; e.target.blur(); render(); }},
+    h('option',{value:''},'Toutes les catégories'), CATS.filter(c => all.some(d => catOf(d.category) === c)).map(c => h('option',{value:c}, catLabel(c))))));
+  const shown = all.filter(d => !f || catOf(d.category) === f);
+  const groups = new Map(); shown.forEach(d => { const c = catOf(d.category); if (!groups.has(c)) groups.set(c, []); groups.get(c).push(d); });
+  const listEl = h('ul',{class:'list','data-testid':'drill-list'});
+  groups.forEach((ds, c) => { listEl.append(h('li',{class:'grouph'}, h('span',null,catLabel(c)), h('span',null,String(ds.length))));
+    ds.forEach(d => listEl.append(h('li',null, drillItem(d, () => drillView(d))))); });
+  box.append(h('section',{class:'panel'}, listEl));
+  return box;
+}
+function seedDrills(){
+  const P4 = (team, x, y, label) => ({kind:'player', team, x, y, label});
+  const list = [
+    {title:'Rondo 4c2 avec transition', category:'échauffement', duration:12, players:'6 par carré', equipment:'Plots, chasubles',
+     objective:'Activer la circulation de balle et la réaction à la perte dès l’échauffement.', rules:'Carré de 10 × 10 m. 4 rouges conservent contre 2 blanches. 10 passes = 1 point. La joueuse qui perd le ballon passe au centre avec la précédente.',
+     keyPoints:['Orientation du corps avant la réception','Passe dans le pied opposé à la presseuse','Appui à 45° pour offrir deux lignes'], variations:['Deux touches maximum','Carré réduit à 8 × 8 m'],
+     explanation:'1. But : garder le ballon le plus longtemps possible.\n2. Règles : 4 contre 2, 10 passes = 1 point.\n3. Démonstration : une séquence au ralenti avec le coach.\n4. Points clés : orientation, appuis à 45°.\n5. Progression : deux touches puis carré réduit.',
+     diagram:{court:'half', items:[{kind:'zone',x:4,y:5,w:10,h:10,label:'10 × 10 m'},P4('A',4.5,5.5,'1'),P4('A',13.5,5.5,'2'),P4('A',13.5,14.5,'3'),P4('A',4.5,14.5,'4'),P4('B',8,9,'1'),P4('B',10.5,11.5,'2'),{kind:'ball',x:5.6,y:6.4}],
+       arrows:[{from:[4.5,5.5],to:[13.5,5.5],type:'pass',step:1},{from:[13.5,5.5],to:[13.5,14.5],type:'pass',step:2},{from:[8,9],to:[12,7.5],type:'run',step:2},{from:[13.5,14.5],to:[4.5,14.5],type:'pass',step:3}]}},
+    {title:'Sortie de pressing 4c3 depuis la gardienne', category:'sortie de pressing', duration:18, players:'8', equipment:'Chasubles, 1 but, ligne médiane',
+     objective:'Sortir proprement le ballon face à un pressing haut, en créant la supériorité autour de la Fixo.', rules:'La gardienne relance. Les rouges marquent 1 point en franchissant la ligne médiane en conduite. Les blanches qui récupèrent attaquent le but.',
+     keyPoints:['Fixo décalée côté opposé au ballon','Alas hautes et larges','Appel de la Pivot pour fixer la dernière'], variations:['Relance à la main uniquement','Ajouter une 4e presseuse : 4c4'],
+     explanation:'1. But : franchir la ligne médiane ballon au pied.\n2. Règles : relance gardienne, 4c3.\n3. Démonstration : circuit sans opposition.\n4. Points clés : largeur, timing des appels.\n5. Progression : passer à 4c4.',
+     diagram:{court:'full', items:[P4('gk',1.5,10,'G'),P4('A',6,4,'F'),P4('A',6,16,'A'),P4('A',14,3,'A'),P4('A',17,12,'P'),P4('B',9,7,'1'),P4('B',9,13,'2'),P4('B',14,10,'3'),{kind:'ball',x:2.6,y:10}],
+       arrows:[{from:[1.5,10],to:[6,16],type:'pass',step:1},{from:[6,4],to:[9,10.5],type:'run',step:1},{from:[6,16],to:[14,17],type:'dribble',step:2},{from:[14,3],to:[21,5],type:'run',step:2},{from:[14,17],to:[21,5],type:'pass',step:3}]}},
+    {title:'Transition 2c1 puis 3c2', category:'transitions', duration:15, players:'10 à 12', equipment:'2 buts, ballons',
+     objective:'Finir vite en supériorité numérique et revenir défendre dès la perte.', rules:'2 rouges attaquent contre 1 blanche. Après le tir, 2 blanches repartent contre la rouge restante. 8 secondes pour conclure.',
+     keyPoints:['Fixer la joueuse adverse avant la passe','Tir au premier poteau','Repli immédiat après le tir'], variations:['3c2 avec gardiennes des deux côtés','Limite à 6 secondes'],
+     explanation:'1. But : marquer en moins de 8 secondes.\n2. Règles : 2c1 puis contre-attaque 2c1.\n3. Démonstration : une vague lente.\n4. Points clés : fixer, passer, tirer.\n5. Progression : 3c2.',
+     diagram:{court:'full', items:[P4('gk',38.5,10,'G'),P4('A',22,6,'1'),P4('A',22,14,'2'),P4('B',31,10,'1'),{kind:'ball',x:23,y:6.8},{kind:'cone',x:20,y:3},{kind:'cone',x:20,y:17}],
+       arrows:[{from:[22,6],to:[29,8],type:'dribble',step:1},{from:[22,14],to:[33,15],type:'run',step:1},{from:[29,8],to:[33,15],type:'pass',step:2},{from:[33,15],to:[39.5,11],type:'shot',step:3}]}},
+    {title:'Supériorité 5c4 gardienne volante', category:'supériorité/infériorité', duration:15, players:'9 + 1 gardienne', equipment:'Chasuble de gardienne volante',
+     objective:'Automatiser la circulation 3-2 à cinq pour trouver la joueuse libre au second poteau.', rules:'5 rouges dont une gardienne volante contre 4 blanches et une gardienne. 30 secondes par possession. Perte = repli de la volante.',
+     keyPoints:['Faire courir le bloc adverse par la largeur','Passe au second poteau à ras du sol','Volante jamais seule dans l’axe à la perte'], variations:['Départ sur touche','Interdire la passe en retrait à la volante'],
+     explanation:'1. But : marquer en 30 secondes à cinq.\n2. Règles : 5c4, la volante joue en haut.\n3. Démonstration : circuit 3-2 sans opposition.\n4. Points clés : largeur, second poteau.\n5. Progression : départ sur touche.',
+     diagram:{court:'half', items:[P4('gk',1,10,'G'),P4('A',13,10,'V'),P4('A',10,3,'A'),P4('A',10,17,'A'),P4('A',4,15,'P'),P4('B',8,8,'1'),P4('B',8,12,'2'),P4('B',4,6,'3'),P4('B',4,11,'4'),{kind:'ball',x:12,y:10.8}],
+       arrows:[{from:[13,10],to:[10,3],type:'pass',step:1},{from:[10,3],to:[10,17],type:'pass',step:2},{from:[4,15],to:[2.5,13],type:'run',step:2},{from:[10,17],to:[2.5,13],type:'pass',step:3},{from:[2.5,13],to:[0,11],type:'shot',step:4}]}}];
+  list.forEach(d => Store.set('drills', uid(), Object.assign(normDrill(d), {sample:true, createdAt:Date.now(), updatedAt:Date.now()})));
+  toast('4 exercices d’exemple ajoutés');
+}
+
+/* ---------- Plan de séance ---------- */
+function planOf(t){
+  const p = t && t.plan && typeof t.plan === 'object' ? t.plan : {};
+  const items = (Array.isArray(p.items) ? p.items : []).filter(x => x && typeof x === 'object' && D(str(x.drillId))).slice(0, 30)
+    .map(x => ({k: str(x.k) || uid(), drillId: str(x.drillId), duration: Math.round(clampN(numOr(x.duration, numOr(D(str(x.drillId)).duration, 15)), 1, 120))}));
+  return {objective: cut(p.objective, 300), duration: Math.round(clampN(numOr(p.duration, 90), 15, 240)), items};
+}
+function planTotal(plan){ return plan.items.reduce((a, x) => a + x.duration, 0); }
+function planLine(t){ const p = planOf(t); return p.items.length ? h('div',{class:'s','data-testid':'plan-line'}, plural(p.items.length,'exercice','exercices') + ', ' + planTotal(p) + ' min sur ' + p.duration) : null; }
+function ensureSession(t){
+  if (IDX.trainings.has(t.id)) return IDX.trainings.get(t.id);
+  const base = {date:str(t.date), time:str(t.time), venue:str(t.venue), theme:str(t.theme), status:'prevue', cancelReason:'', pollCount:'', present:[], createdAt:Date.now()};
+  Store.set('trainings', t.id, base); return Object.assign({id:t.id}, base);
+}
+function savePlan(t, plan){ ensureSession(t); Store.update('trainings', t.id, {plan:{objective:plan.objective, duration:plan.duration, items:plan.items.map(x => ({k:x.k, drillId:x.drillId, duration:x.duration}))}}); }
+function curSession(id){ return sessionsAll().find(x => x.id === id) || null; }
+function addToPlan(sid, drillId){
+  const t = curSession(sid); const d = D(drillId); if (!t || !d) return;
+  const p = planOf(t); p.items.push({k:uid(), drillId, duration: Math.round(clampN(numOr(d.duration, 15), 1, 120))}); savePlan(t, p);
+}
+function planSheet(t){
+  const p = planOf(t);
+  const obj = h('textarea',{class:'inp',rows:2,maxlength:300,value:p.objective,placeholder:'Ex. : sortir le ballon sous pressing haut avant le match contre Margueritte'});
+  const theme = h('input',{class:'inp',type:'text',maxlength:60,value:str(t.theme),list:'themes',placeholder:'Sortie de pressing, 3-1, 5c4…'});
+  const dur = h('input',{class:'inp',type:'number',inputmode:'numeric',min:15,max:240,value:String(p.duration)});
+  const err = h('p',{class:'err',role:'alert'});
+  const save = () => {
+    const n = int(dur.value); if (n < 15 || n > 240){ dur.setAttribute('aria-invalid','true'); err.textContent = 'Durée de séance entre 15 et 240 minutes.'; dur.focus(); return; }
+    ensureSession(t);
+    Store.update('trainings', t.id, {theme:theme.value.trim().slice(0,60), plan:Object.assign({}, planOf(t), {objective:obj.value.trim().slice(0,300), duration:n})});
+    closeSheet(); toast('Plan enregistré');
+  };
+  openSheet('Objectif et durée', h('form',{'data-testid':'plan-form',onsubmit(e){ e.preventDefault(); save(); }},
+    field('Objectif de la séance', obj, 'plan-objective'), field('Thème', theme, 'plan-theme'), h('datalist',{id:'themes'}, THEMES.map(x => h('option',{value:x}))),
+    field('Durée totale (min)', dur, 'plan-duration'), err, h('button',{type:'submit',class:'sr',tabindex:'-1'},'Enregistrer')),
+    [h('button',{type:'button',class:'btn quiet',onclick:closeSheet},'Annuler'), h('button',{type:'button',class:'btn','data-testid':'plan-save',onclick:save},'Enregistrer')]);
+}
+function pickDrillSheet(t){
+  const all = drillsSorted();
+  const q = h('input',{class:'inp',type:'search',placeholder:'Rondo, pressing, 5c4…','data-testid':'pick-search',oninput(){ const v = q.value.trim().toLowerCase(); [...listEl.children].forEach(li => { li.hidden = !!v && !li.dataset.k.includes(v); }); }});
+  const listEl = h('ul',{class:'list','data-testid':'pick-list'}, all.map(d => h('li',{'data-k':(str(d.title) + ' ' + catLabel(d.category)).toLowerCase()},
+    drillItem(d, () => { addToPlan(t.id, d.id); closeSheet(); toast('« ' + (str(d.title) || 'Exercice') + ' » ajouté à la séance'); }, 'pick-drill'))));
+  openSheet('Ajouter un exercice', h('div',null,
+    all.length ? [field('Chercher dans la bibliothèque', q), listEl] : h('p',{class:'muted'},'La bibliothèque est vide : créez le premier exercice.'),
+    h('button',{type:'button',class:'btn ghost block',style:'margin-top:12px','data-testid':'pick-create',onclick(){ drillSheet(null, {addTo:t.id}); }}, icon('M12 5v14M5 12h14'),'Créer un nouvel exercice')), null, 'pick-sheet');
+}
+function sessionTitle(t){ const d = parseD(t.date); return d ? DAYS[d.getDay()].charAt(0).toUpperCase() + DAYS[d.getDay()].slice(1) + ' ' + d.getDate() + ' ' + d.toLocaleDateString('fr-FR',{month:'long'}) : 'Séance'; }
+function sessionText(t){
+  const p = planOf(t);
+  const L = ['*Séance MMF R1 féminine*', sessionTitle(t) + (tFmt(t.time) ? ' à ' + tFmt(t.time) : '') + (str(t.venue) ? ', ' + str(t.venue) : '')];
+  if (str(t.theme)) L.push('Thème : ' + str(t.theme));
+  if (p.objective) L.push('Objectif : ' + p.objective);
+  L.push('Durée : ' + p.duration + ' min');
+  if (p.items.length){
+    L.push('', 'Déroulé :');
+    p.items.forEach((x, i) => { const d = D(x.drillId); L.push((i+1) + '. ' + (str(d.title) || 'Exercice') + ' – ' + x.duration + ' min (' + catLabel(d.category) + ')');
+      const o = str(d.objective).split('\n')[0]; if (o) L.push('   But : ' + o); });
+    L.push('', 'Total exercices : ' + planTotal(p) + ' min');
+  } else L.push('', 'Plan à venir.');
+  return L.join('\n');
+}
+function setPresent(t, ids){
+  const cur = ensureSession(t);
+  const upd = {present:[...ids].filter(x => IDX.players.has(x)), callDone:true};
+  if (tStatus(cur) === 'prevue' && str(t.date) <= todayStr()) upd.status = 'maintenue';
+  Store.update('trainings', t.id, upd);
+}
+function viewSession(t){
+  const wrap = h('div',{'data-testid':'session-detail'});
+  const p = planOf(t); const total = planTotal(p); const st = tStatus(t);
+  wrap.append(h('button',{type:'button',class:'btn quiet','data-testid':'back-sessions',style:'margin-bottom:10px',onclick(){ ui.sessionId = null; render(); }}, icon('M15 6l-6 6 6 6'),'Toutes les séances'));
+  wrap.append(h('section',{class:'board'},
+    h('div',{class:'k'}, 'Entraînement, ', lab(TSTATUS, st).toLowerCase(), t.virtual ? ', séance récurrente' : ''),
+    h('div',{class:'opp',style:'margin-top:4px'}, str(t.theme) || 'Séance collective'),
+    h('p',{style:'margin:6px 0 2px'}, sessionTitle(t), tFmt(t.time) ? ', ' + tFmt(t.time) : ''),
+    h('p',{class:'small'}, str(t.venue) || 'Lieu à préciser', st === 'annulee' && str(t.cancelReason) ? ', ' + str(t.cancelReason) : ''),
+    ui.owner ? h('div',{class:'row'}, h('button',{type:'button',class:'btn','data-testid':'session-edit',onclick(){ trainingSheet(t); }},'Date, lieu, statut')) : null));
+
+  // Plan
+  const over = total > p.duration; const pct = p.duration ? Math.min(100, Math.round(total / p.duration * 100)) : 0;
+  const plan = h('section',{class:'panel','data-testid':'session-plan'},
+    h('div',{class:'row between'}, h('h2',{style:'margin:0'},'Plan de séance'),
+      ui.owner ? h('button',{type:'button',class:'btn quiet','data-testid':'plan-edit',onclick(){ planSheet(t); }},'Objectif et durée') : null),
+    h('p',{class: p.objective ? 'pobj' : 'muted',style:'margin-top:8px'}, p.objective || 'Objectif à définir.'),
+    h('div',{class:'clock','data-testid':'plan-total'}, h('b',{class: over ? 'over' : ''}, String(total)), h('span',null,' / ' + p.duration + ' min'),
+      h('span',{class:'small muted grow',style:'text-align:right'}, over ? 'Dépasse de ' + (total - p.duration) + ' min' : total ? 'Reste ' + (p.duration - total) + ' min' : 'Aucun exercice')),
+    h('div',{class:'bar' + (over ? ' over' : ''),style:'margin:6px 0 4px','aria-hidden':'true'}, h('i',{style:'width:' + pct + '%'})));
+  if (over) plan.append(h('div',{class:'alert','data-testid':'plan-over',role:'status'}, 'Les exercices dépassent la durée prévue de ' + (total - p.duration) + ' min.'));
+  if (p.items.length){
+    let acc = 0;
+    plan.append(h('ol',{class:'plan','data-testid':'plan-list'}, p.items.map((x, i) => {
+      const d = D(x.drillId); const start = acc; acc += x.duration;
+      const move = dir => { const q = planOf(curSession(t.id) || t); const j = i + dir; if (j < 0 || j >= q.items.length) return; [q.items[i], q.items[j]] = [q.items[j], q.items[i]]; savePlan(t, q); };
+      const durIn = h('input',{class:'inp',type:'number',inputmode:'numeric',min:1,max:120,value:String(x.duration),'aria-label':'Durée de ' + (str(d.title) || 'l’exercice') + ' en minutes','data-testid':'plan-item-duration',
+        onchange(e){ const n = int(e.target.value); if (n < 1 || n > 120){ e.target.setAttribute('aria-invalid','true'); toast('Durée d’exercice : 1 à 120 min.'); e.target.value = String(x.duration); return; }
+          const q = planOf(curSession(t.id) || t); if (q.items[i]) q.items[i].duration = n; savePlan(t, q); }});
+      return h('li',{class:'plan-row','data-testid':'plan-row','data-drill':x.drillId},
+        h('span',{class:'plan-n','aria-hidden':'true'}, String(i+1)),
+        h('button',{type:'button',class:'linkbtn plan-t',onclick(){ drillView(d, {sessionId:t.id}); }}, str(d.title) || 'Exercice',
+          h('span',{class:'s'}, catLabel(d.category) + ', de ' + start + ' à ' + acc + ' min')),
+        ui.owner ? h('div',{class:'plan-ctl'}, durIn, h('span',{class:'small muted'},'min'), h('span',{class:'grow'}),
+          h('button',{type:'button',class:'iconbtn','aria-label':'Monter ' + (str(d.title) || 'l’exercice'),'data-testid':'plan-up',disabled:i === 0,onclick(){ move(-1); }}, icon('M6 15l6-6 6 6')),
+          h('button',{type:'button',class:'iconbtn','aria-label':'Descendre ' + (str(d.title) || 'l’exercice'),'data-testid':'plan-down',disabled:i === p.items.length - 1,onclick(){ move(1); }}, icon('M6 9l6 6 6-6')),
+          h('button',{type:'button',class:'iconbtn','aria-label':'Retirer ' + (str(d.title) || 'l’exercice') + ' de la séance','data-testid':'plan-remove',onclick(){
+            const q = planOf(curSession(t.id) || t); const removed = q.items.splice(i, 1)[0]; savePlan(t, q);
+            toast('Exercice retiré de la séance', () => { const r = planOf(curSession(t.id) || t); r.items.splice(i, 0, removed); savePlan(t, r); }); }}, icon('M6 6l12 12M18 6 6 18'))) : null);
+    })));
+  } else plan.append(h('p',{class:'muted'},'Ajoutez les exercices dans l’ordre : échauffement, travail principal, match.'));
+  if (ui.owner) plan.append(h('div',{class:'stackv',style:'margin-top:12px'},
+    h('button',{type:'button',class:'btn block','data-testid':'plan-add',onclick(){ pickDrillSheet(t); }}, icon('M12 5v14M5 12h14'),'Ajouter un exercice'),
+    h('button',{type:'button',class:'btn ghost block','data-testid':'plan-create',onclick(){ drillSheet(null, {addTo:t.id}); }},'Créer un exercice')));
+  wrap.append(plan);
+
+  // Conseils IA
+  const client = aiClient(); const key = t.id; ui.advice = ui.advice || {};
+  const adv = ui.advice[key];
+  const advBox = h('div',{'data-testid':'advice'}, adv && adv.text ? h('div',{class:'advice'}, adv.text) : adv && adv.err ? h('p',{class:'alert bad',role:'alert'}, adv.err) : null);
+  wrap.append(h('section',{class:'panel','data-testid':'session-ai'}, h('h2',null,'Coach IA'),
+    h('p',{class:'small muted'}, client ? 'L’IA relit le plan : progression, intensité, durée, lien avec l’objectif.' : AI_OFF),
+    h('button',{type:'button',class:'btn ghost block','data-testid':'ai-advice',disabled:!client || !p.items.length || (adv && adv.busy),async onclick(e){
+      const b = e.currentTarget; ui.advice[key] = {busy:true}; b.disabled = true; b.setAttribute('aria-busy','true'); b.textContent = 'Analyse du plan…';
+      try {
+        const q = planOf(curSession(t.id) || t);
+        const out = await aiInvoke({mode:'session', plan:{objective:q.objective, theme:str(t.theme), duration:q.duration,
+          drills:q.items.map(x => { const d = D(x.drillId) || {}; return {title:str(d.title), category:catOf(d.category), duration:x.duration, objective:str(d.objective).slice(0,300), players:str(d.players)}; })}, context:aiContext(q.duration)});
+        const text = cut(out.advice, 4000); if (!text) throw new Error('Réponse de l’IA vide. Réessaie.');
+        ui.advice[key] = {text};
+      } catch(ex){ ui.advice[key] = {err:errText(ex)}; }
+      render();
+    }}, adv && adv.busy ? 'Analyse du plan…' : 'Conseils pour cette séance'),
+    !p.items.length && client ? h('p',{class:'small muted',style:'margin:6px 0 0'},'Ajoutez au moins un exercice pour demander des conseils.') : null, advBox));
+
+  // Appel
+  const act = activePlayers(); const pres = new Set(tNames(t));
+  const call = h('section',{class:'panel','data-testid':'quick-call'});
+  if (st === 'annulee') call.append(h('h2',null,'Appel'), h('p',{class:'muted'},'Séance annulée : elle ne compte pas dans la présence.'));
+  else if (!act.length) call.append(h('h2',null,'Appel'), h('p',{class:'muted'},'Ajoutez des joueuses à l’effectif pour faire l’appel.'));
+  else {
+    const all = act.every(p => pres.has(p.id));
+    call.append(h('div',{class:'row between'}, h('h2',{style:'margin:0'},'Appel'),
+        h('span',{class:'tag' + (callDone(t) ? ' ok' : ''),'data-testid':'call-count'}, callDone(t) ? pres.size + ' / ' + act.length + ' présentes' : 'Appel pas encore fait')),
+      ui.owner ? h('button',{type:'button',class:'btn ghost block',style:'margin:10px 0 4px','data-testid':'call-all',onclick(){ setPresent(t, all ? [] : act.map(p => p.id)); }}, all ? 'Tout décocher' : 'Toutes présentes') : null,
+      h('ul',{class:'list'}, act.map(p => { const on = pres.has(p.id); const s0 = on ? 'presente' : 'absente';
+        return h('li',null, h('div',{class:'item',style:'cursor:default;min-height:52px;padding:4px'}, numBadge(p), h('div',{class:'grow t'}, fullName(p)),
+          h('button',{type:'button',class:'status','data-s': callDone(t) ? s0 : 'attente','data-testid':'call-toggle','data-player':p.id,'aria-pressed':String(on),disabled:!ui.owner,
+            'aria-label':fullName(p) + ' : ' + (on ? 'présente' : 'absente') + '. Toucher pour changer',
+            onclick(){ const cur = new Set(tNames(curSession(t.id) || t)); if (cur.has(p.id)) cur.delete(p.id); else cur.add(p.id); setPresent(t, cur); }}, on ? 'Présente' : 'Absente'))); })));
+  }
+  wrap.append(call);
+
+  // Partager
+  const msg = sessionText(t);
+  wrap.append(h('section',{class:'panel','data-testid':'session-share'}, h('h2',null,'Partager la séance'),
+    h('p',{class:'small muted'},'Le déroulé part en texte : date, objectif et exercices dans l’ordre.'),
+    h('div',{class:'row'},
+      h('a',{class:'btn wa block',href:'https://wa.me/?text=' + encodeURIComponent(msg),target:'_blank',rel:'noopener','data-testid':'session-wa'}, 'Partager sur WhatsApp'),
+      h('button',{type:'button',class:'btn ghost block','data-testid':'session-copy',async onclick(e){
+        const b = e.currentTarget; const m2 = sessionText(curSession(t.id) || t);
+        try { await navigator.clipboard.writeText(m2); b.textContent = 'Déroulé copié'; setTimeout(() => { if (b.isConnected) b.textContent = 'Copier le déroulé'; }, 2000); }
+        catch(err){ const ta = h('textarea',{class:'inp',readonly:true,rows:12,'aria-label':'Déroulé de la séance',value:m2}); openSheet('Copiez le déroulé', h('div',null, h('p',{class:'muted'},'La copie automatique est bloquée ici. Sélectionnez le texte ci-dessous.'), ta)); ta.select(); }
+      }}, 'Copier le déroulé'))));
+  return wrap;
 }
 
 /* ---------- Équipements ---------- */
