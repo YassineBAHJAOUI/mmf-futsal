@@ -235,6 +235,22 @@ table.std tr.mine td:first-child{box-shadow:inset 4px 0 0 var(--tape)}
 .fres{display:grid;grid-template-columns:1fr auto;gap:4px 10px;align-items:center;padding:10px 0}
 .fres+.fres{border-top:1px solid var(--rule)}
 .fres .sc{font-family:var(--display);font-weight:800;font-size:26px;line-height:1;text-align:right}
+.list>li.past .item{opacity:.62}
+.list>li.next{background:light-dark(#FDECEC,#33191A);border-radius:8px;box-shadow:inset 4px 0 0 var(--tape)}
+.list>li.next+li,.list>li+li.next{border-top-color:transparent}
+.nextlab{font-size:12px;font-weight:700;color:var(--court)}
+.calres{display:flex;flex-direction:column;align-items:flex-end;gap:4px;flex:none}
+.calsc{font-family:var(--display);font-weight:800;font-size:22px;line-height:1}
+.linkbtn{background:none;border:0;padding:0;min-height:44px;font:inherit;font-weight:700;color:var(--ink);text-align:left;cursor:pointer;text-decoration:underline;text-decoration-color:var(--rule);text-underline-offset:3px}
+table.equip td.payc .status{min-width:96px}
+@media (max-width:560px){
+  table.stack.equip tr{grid-template-columns:repeat(4,1fr);gap:2px 8px;padding:8px 0}
+  table.stack.equip td{font-size:14px;line-height:1.25}
+  table.stack.equip td.nm{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+  table.stack.equip td.payc{grid-column:1/-1;margin-top:4px}
+  table.stack.equip td.payc::before{display:none}
+}
+.seg:not(.wrap) button{flex:1 1 auto}
 .empty{text-align:left;padding:22px 16px}
 .empty svg{width:120px;height:auto;display:block;margin:0 0 12px}
 .load{padding:30px 0;color:var(--muted)}
@@ -263,9 +279,16 @@ table.std tr.mine td:first-child{box-shadow:inset 4px 0 0 var(--tape)}
 <script>
 {
 'use strict';
-const COLS = ['players','matches','responses','lineups','stats','trainings'];
+const COLS = ['players','matches','responses','lineups','stats','trainings','equipment','settings'];
 const POS = ['Gardienne','Fixo','Ala','Pivot'];
-const POS_PLURAL = {Gardienne:'Gardiennes',Fixo:'Fixos',Ala:'Alas',Pivot:'Pivots'};
+const POS_ND = 'Non défini';
+const POS_GROUPS = POS.concat([POS_ND]);
+const POS_PLURAL = {Gardienne:'Gardiennes',Fixo:'Fixos',Ala:'Alas',Pivot:'Pivots','Non défini':'Poste non défini'};
+const COMPS = [['championnat','Championnat'],['coupe','Coupe'],['amical','Amical']];
+const MSTATUS = [['prevu','Prévu'],['joue','Joué'],['forfait_mmf','Forfait MMF'],['forfait_adv','Forfait adverse'],['non_joue','Non joué'],['reporte','Reporté']];
+const TSTATUS = [['prevue','Prévue'],['maintenue','Maintenue'],['annulee','Annulée'],['specifique','Spécifique']];
+const DAYS = ['dimanche','lundi','mardi','mercredi','jeudi','vendredi','samedi'];
+const EQUIP = [['topCut','Coupe haut'],['jacket','Veste'],['tshirt','T-shirt'],['bottomCut','Coupe bas'],['shorts','Short'],['tracksuit','Survêtement'],['socks','Chaussettes']];
 const FEET = ['Droit','Gauche','Les deux'];
 const SLOTS = [['fixo','Fixo'],['alaG','Ala gauche'],['alaD','Ala droite'],['pivot','Pivot']];
 const BLOCKS = ['b1','b2','b3'];
@@ -482,10 +505,12 @@ function int(v){ const n = parseInt(v,10); return Number.isFinite(n) ? n : 0; }
 function plural(n, one, many){ return n + ' ' + (n > 1 ? many : one); }
 function fullName(p){ return p ? (str(p.firstName) + ' ' + str(p.lastName)).trim() || 'Sans nom' : 'Joueuse retirée'; }
 function shortName(p){ if (!p) return '?'; const l = str(p.lastName); return (str(p.firstName) + (l ? ' ' + l[0] + '.' : '')).trim(); }
-function posOf(p){ return POS.includes(p && p.position) ? p.position : 'Ala'; }
+function posOf(p){ return POS.includes(p && p.position) ? p.position : POS_ND; }
+function secOf(p){ return Array.isArray(p && p.secondary) ? p.secondary.filter(x => POS.includes(x) && x !== posOf(p)) : []; }
+function posText(p){ const sc = secOf(p); return posOf(p) + (sc.length ? ' (aussi ' + sc.join(', ') + ')' : ''); }
 function isGK(p){ return posOf(p) === 'Gardienne'; }
 function P(id){ return IDX.players.get(id) || null; }
-function byPos(a,b){ return POS.indexOf(posOf(a)) - POS.indexOf(posOf(b)) || int(a.number) - int(b.number) || fullName(a).localeCompare(fullName(b),'fr'); }
+function byPos(a,b){ return POS_GROUPS.indexOf(posOf(a)) - POS_GROUPS.indexOf(posOf(b)) || int(a.number) - int(b.number) || fullName(a).localeCompare(fullName(b),'fr'); }
 function activePlayers(){ return S.players.filter(p => !p.archived).sort(byPos); }
 function numBadge(p){ return h('span',{class:'num' + (isGK(p) ? ' gk' : ''),'aria-hidden':'true'}, p && str(p.number) !== '' ? str(p.number) : '–'); }
 function selectedOf(m){ return Array.isArray(m && m.selected) ? m.selected.filter(id => IDX.players.has(id)) : []; }
@@ -493,18 +518,25 @@ function respOf(mid,pid){ return IDX.responses.get(mid + '_' + pid) || null; }
 function statusOf(mid,pid){ const r = respOf(mid,pid); const st = r && r.status; return st === 'presente' || st === 'absente' ? st : 'attente'; }
 function counts(m){ const c = {presente:0,absente:0,attente:0}; selectedOf(m).forEach(pid => c[statusOf(m.id,pid)]++); return c; }
 function summaryText(c){ return plural(c.presente,'présente','présentes') + ' · ' + plural(c.absente,'absente','absentes') + ' · ' + c.attente + ' en attente'; }
+const DONE = ['joue','forfait_mmf','forfait_adv','non_joue'];
+function mStatus(m){ const v = str(m && m.status); return MSTATUS.some(x => x[0] === v) ? v : (hasScore(m) ? 'joue' : 'prevu'); }
+function isDone(m){ return DONE.includes(mStatus(m)) || hasScore(m); }
+function compOf(m){ const v = str(m && m.competition); return COMPS.some(x => x[0] === v) ? v : 'championnat'; }
+function compLabel(m){ const c = COMPS.find(x => x[0] === compOf(m))[1]; return c + (str(m.round) ? ' ' + str(m.round) : ''); }
+function lab(list, v){ const f = list.find(x => x[0] === v); return f ? f[1] : v; }
 function hasScore(m){ return m && str(m.scoreFor) !== '' && str(m.scoreAgainst) !== '' && m.scoreFor != null && m.scoreAgainst != null; }
-function result(m){ if (!hasScore(m)) return null; const a = int(m.scoreFor), b = int(m.scoreAgainst); return a > b ? 'V' : a < b ? 'D' : 'N'; }
+function result(m){ const st = mStatus(m); if (st === 'non_joue' || st === 'reporte') return null; if (!hasScore(m)) return st === 'forfait_mmf' ? 'D' : st === 'forfait_adv' ? 'V' : null; const a = int(m.scoreFor), b = int(m.scoreAgainst); return a > b ? 'V' : a < b ? 'D' : 'N'; }
 function sortedMatches(){
-  const t = todayStr();
-  const up = S.matches.filter(m => str(m.date) >= t && !hasScore(m)).sort((a,b) => (str(a.date)+str(a.time)).localeCompare(str(b.date)+str(b.time)));
-  const past = S.matches.filter(m => !(str(m.date) >= t && !hasScore(m))).sort((a,b) => (str(b.date)+str(b.time)).localeCompare(str(a.date)+str(a.time)));
+  const t = todayStr(); const key = m => str(m.date) + str(m.time);
+  const up = S.matches.filter(m => str(m.date) >= t && !isDone(m)).sort((a,b) => key(a).localeCompare(key(b)));
+  const past = S.matches.filter(m => !(str(m.date) >= t && !isDone(m))).sort((a,b) => key(b).localeCompare(key(a)));
   return {up, past};
 }
 function nextMatch(){ return sortedMatches().up[0] || null; }
-function lastResult(){ return S.matches.filter(hasScore).sort((a,b) => str(b.date).localeCompare(str(a.date)))[0] || null; }
+function lastResult(){ return S.matches.filter(m => hasScore(m) && result(m)).sort((a,b) => str(b.date).localeCompare(str(a.date)))[0] || null; }
 function record(){ const r = {V:0,N:0,D:0,bp:0,bc:0}; S.matches.forEach(m => { const x = result(m); if (x){ r[x]++; r.bp += int(m.scoreFor); r.bc += int(m.scoreAgainst); } }); return r; }
 function matchTitle(m){ return (m.home === false ? str(m.opponent) + ' – MMF' : 'MMF – ' + str(m.opponent)); }
+function statusTag(m){ const st = mStatus(m); if (st === 'prevu' || st === 'joue') return null; return h('span',{class:'tag ' + (st === 'forfait_mmf' ? 'bad' : st === 'forfait_adv' ? 'ok' : 'warn'),'data-testid':'match-status-tag'}, lab(MSTATUS, st)); }
 function resultTag(m){ const r = result(m); if (!r) return null; return h('span',{class:'tag ' + (r === 'V' ? 'ok' : r === 'D' ? 'bad' : 'warn')}, r === 'V' ? 'Victoire' : r === 'D' ? 'Défaite' : 'Nul'); }
 function statOf(mid,pid){ return IDX.stats.get(mid + '_' + pid) || null; }
 function setStat(mid,pid,partial){
@@ -640,9 +672,11 @@ VIEWS.accueil = () => {
       ui.owner ? h('button',{type:'button',class:'btn',onclick(){ matchSheet(null); }},'Nouveau match') : null));
   }
   wrap.append(fffHomeCard());
-  const t = S.trainings.filter(x => str(x.date) >= todayStr()).sort((a,b) => (str(a.date)+str(a.time)).localeCompare(str(b.date)+str(b.time)))[0];
+  const t = nextSession();
   wrap.append(h('section',{class:'panel','data-testid':'home-next-training'}, h('h2',null,'Prochaine séance'),
-    t ? [h('p',{style:'font-weight:700'}, str(t.theme) || 'Séance'), h('p',{class:'muted'}, dLong(t.date), tFmt(t.time) ? ', ' + tFmt(t.time) : '', str(t.venue) ? ', ' + str(t.venue) : '')]
+    t ? [h('p',{style:'font-weight:700;margin-bottom:2px'}, (parseD(t.date) ? DAYS[parseD(t.date).getDay()] + ' ' + parseD(t.date).getDate() + ' ' + fMon.format(parseD(t.date)) : '') + ' ' + str(t.time) + ' · ' + venueShort(t.venue)),
+         h('p',{class:'muted small'}, str(t.theme) || (tStatus(t) === 'specifique' ? 'Séance spécifique' : 'Séance collective'), int(t.pollCount) ? ', ' + int(t.pollCount) + ' au sondage' : ''),
+         h('a',{class:'btn wa block',href:'https://wa.me/?text=' + encodeURIComponent(pollMessage(t)),target:'_blank',rel:'noopener','data-testid':'training-poll',style:'margin-bottom:8px'},'Sondage WhatsApp')]
       : h('p',{class:'muted'},'Aucune séance programmée.'),
     h('a',{class:'btn quiet',href:'#stats',onclick(){ ui.statsTab = 'entrainements'; }},'Gérer les entraînements')));
   const lr = lastResult(); const rec = record();
@@ -688,21 +722,35 @@ VIEWS.convocations = () => {
   wrap.append(h('div',{class:'row between'}, h('h1',null,'Convocations'),
     ui.owner ? h('button',{type:'button',class:'btn','data-testid':'new-match',onclick(){ matchSheet(null); }}, icon('M12 5v14M5 12h14'),'Nouveau match') : null));
   if (!activePlayers().length) wrap.append(needPlayers('Ajoutez des joueuses avant de convoquer.'));
-  const {up, past} = sortedMatches();
-  const mk = (arr, title) => {
-    if (!arr.length) return null;
-    return h('section',{class:'panel'}, h('h2',null,title),
-      h('ul',{class:'list','data-testid':'match-list'}, arr.map(x => {
-        const d = parseD(x.date); const c = counts(x);
-        return h('li',null, h('button',{type:'button',class:'item','data-testid':'match-item',onclick(){ ui.matchId = x.id; render(); }},
-          h('div',{class:'datebox','aria-hidden':'true'}, h('b',null, d ? String(d.getDate()) : '?'), h('span',null, d ? fMon.format(d) : '')),
-          h('div',{class:'grow'}, h('div',{class:'t'}, matchTitle(x)),
-            h('div',{class:'s'}, dLong(x.date), tFmt(x.time) ? ', ' + tFmt(x.time) : ''),
-            h('div',{class:'s'}, selectedOf(x).length ? summaryText(c) : 'Sélection à faire')),
-          resultTag(x)));
-      })));
-  };
-  wrap.append(mk(up,'À venir'), mk(past,'Joués et passés'));
+  if (S.matches.length){
+    const f = ui.calFilter || 'tous';
+    wrap.append(h('div',{class:'seg',role:'group','aria-label':'Filtrer le calendrier'}, [['tous','Tous']].concat(COMPS).map(([k,l]) =>
+      h('button',{type:'button','aria-pressed':String(f === k),'data-testid':'cal-filter-' + k,onclick(){ ui.calFilter = k; render(); }}, l))));
+    const t = todayStr(); const key = m => str(m.date) + str(m.time);
+    const list = S.matches.filter(m => f === 'tous' || compOf(m) === f).sort((a,b) => key(a).localeCompare(key(b)));
+    const nxt = list.find(m => str(m.date) >= t && !isDone(m));
+    const months = new Map();
+    list.forEach(m => { const k = str(m.date).slice(0,7) || 'sans-date'; if (!months.has(k)) months.set(k, []); months.get(k).push(m); });
+    const cal = h('div',{'data-testid':'match-list',class:'calendar'});
+    months.forEach((ms, k) => {
+      const d = parseD(k + '-01'); const title = d ? d.toLocaleDateString('fr-FR',{month:'long',year:'numeric'}) : 'Date à fixer';
+      cal.append(h('section',{class:'panel cal-month','data-testid':'cal-month'}, h('h2',null, title.charAt(0).toUpperCase() + title.slice(1)),
+        h('ul',{class:'list'}, ms.map(x => {
+          const dd = parseD(x.date); const c = counts(x); const past = isDone(x) || str(x.date) < t; const isNext = nxt && x.id === nxt.id;
+          return h('li',{class:(past ? 'past' : '') + (isNext ? ' next' : '')}, h('button',{type:'button',class:'item','data-testid':'match-item','data-match':x.id,onclick(){ ui.matchId = x.id; render(); }},
+            h('div',{class:'datebox','aria-hidden':'true'}, h('b',null, dd ? String(dd.getDate()) : '?'), h('span',null, dd ? fMon.format(dd) : '')),
+            h('div',{class:'grow'},
+              isNext ? h('div',{class:'nextlab'},'Prochain match') : null,
+              h('div',{class:'t'}, matchTitle(x)),
+              h('div',{class:'s'}, compLabel(x), ', ', dLong(x.date), tFmt(x.time) ? ', ' + tFmt(x.time) : ''),
+              past ? (str(x.statusNote) ? h('div',{class:'s'}, str(x.statusNote)) : null)
+                   : h('div',{class:'s'}, selectedOf(x).length ? summaryText(c) : 'Sélection à faire')),
+            h('div',{class:'calres'}, hasScore(x) && result(x) ? h('div',{class:'calsc'}, int(x.scoreFor) + ' – ' + int(x.scoreAgainst)) : null, resultTag(x), statusTag(x))));
+        }))));
+    });
+    if (!list.length) cal.append(h('p',{class:'muted'},'Aucun match dans cette catégorie.'));
+    wrap.append(cal);
+  }
   if (!S.matches.length) wrap.append(h('div',{class:'panel empty'}, h('h2',null,'Aucun match'), h('p',{class:'muted'},'Créez un match, sélectionnez vos joueuses puis partagez la convocation sur WhatsApp.')));
   return wrap;
 };
@@ -733,8 +781,9 @@ function matchDetail(m){
   const gks = sel.filter(id => isGK(P(id))).length;
   wrap.append(h('button',{type:'button',class:'btn quiet','data-testid':'back-matches',style:'margin-bottom:10px',onclick(){ ui.matchId = null; render(); }}, icon('M15 6l-6 6 6 6'),'Tous les matchs'));
   wrap.append(h('section',{class:'board','data-testid':'match-detail'},
-    h('div',{class:'k'}, m.home === false ? 'À l’extérieur' : 'À domicile'),
+    h('div',{class:'k'}, compLabel(m), ', ', m.home === false ? 'à l’extérieur' : 'à domicile', mStatus(m) !== 'prevu' ? ', ' + lab(MSTATUS, mStatus(m)).toLowerCase() : ''),
     h('div',{class:'opp',style:'margin-top:4px'}, matchTitle(m)),
+    str(m.statusNote) ? h('p',{class:'small',style:'margin:4px 0 0;opacity:.9'}, str(m.statusNote)) : null,
     h('p',{style:'margin:6px 0 2px'}, dLong(m.date), tFmt(m.time) ? ', coup d’envoi ' + tFmt(m.time) : ''),
     h('p',{class:'small'}, [tFmt(m.meetTime) ? 'RDV ' + tFmt(m.meetTime) : null, str(m.venue) || null].filter(Boolean).join(', ') || 'Lieu à préciser'),
     str(m.note) ? h('p',{class:'small',style:'opacity:.9'}, str(m.note)) : null,
@@ -756,7 +805,7 @@ function matchDetail(m){
 
   if (sel.length){
     const listEl = h('ul',{class:'list','data-testid':'convoc-list'});
-    POS.forEach(pos => {
+    POS_GROUPS.forEach(pos => {
       const ids = sel.filter(id => posOf(P(id)) === pos).sort((a,b) => byPos(P(a),P(b)));
       if (!ids.length) return;
       listEl.append(h('li',{class:'grouph'}, h('span',null,POS_PLURAL[pos]), h('span',null,String(ids.length))));
@@ -833,6 +882,10 @@ function matchSheet(m, prefill){
   time.addEventListener('change', () => { if (!meet.value && /^\d{2}:\d{2}$/.test(time.value)){ const [a,b] = time.value.split(':').map(Number); const t = Math.max(0, a*60+b-60); meet.value = pad(Math.floor(t/60)) + ':' + pad(t%60); } });
   const venue = h('input',{class:'inp',type:'text',maxlength:80,value:str(v.venue),placeholder:'Gymnase, ville'});
   const note = h('textarea',{class:'inp',maxlength:240,value:str(v.note),placeholder:'Maillot rouge, ramener les chasubles…'});
+  const comp = h('select',{class:'inp',value:compOf(v)}, COMPS.map(([k,l]) => h('option',{value:k},l)));
+  const round = h('input',{class:'inp',type:'text',maxlength:30,value:str(v.round),placeholder:'J5, Phase 2 – J1, 1/4…'});
+  const mst = h('select',{class:'inp',value:mStatus(v)}, MSTATUS.map(([k,l]) => h('option',{value:k},l)));
+  const stNote = h('input',{class:'inp',type:'text',maxlength:140,value:str(v.statusNote),placeholder:'Ex. reporté à cause des orages'});
   const err = h('p',{class:'err',role:'alert'});
   const body = h('form',{'data-testid':'match-form',onsubmit(e){ e.preventDefault(); save(); }},
     field('Adversaire', opp, 'match-opponent'),
@@ -841,6 +894,8 @@ function matchSheet(m, prefill){
     h('div',{class:'grid2'}, field('Date', date, 'match-date'), field('Coup d’envoi', time, 'match-time')),
     field('Heure du RDV', meet, 'match-meet'),
     field('Gymnase', venue, 'match-venue'),
+    h('div',{class:'grid2'}, field('Compétition', comp, 'match-competition'), field('Journée ou tour', round, 'match-round')),
+    h('div',{class:'grid2'}, field('Statut', mst, 'match-status'), field('Précision', stNote, 'match-status-note')),
     field('Note pour les joueuses', note, 'match-note'), err,
     h('button',{type:'submit',class:'sr',tabindex:'-1'},'Enregistrer'));
   function save(){
@@ -848,8 +903,8 @@ function matchSheet(m, prefill){
     if (!opp.value.trim()){ opp.setAttribute('aria-invalid','true'); err.textContent = 'Indiquez l’adversaire.'; opp.focus(); return; }
     if (!parseD(date.value)){ date.setAttribute('aria-invalid','true'); err.textContent = 'Indiquez la date du match.'; date.focus(); return; }
     const id = m ? m.id : uid();
-    const base = m ? Object.assign({}, IDX.matches.get(id)) : {selected:[], scoreFor:'', scoreAgainst:'', publicToken:genToken(), createdAt:Date.now()};
-    Store.set('matches', id, Object.assign(base, {opponent:opp.value.trim().slice(0,60), home, date:date.value, time:time.value, meetTime:meet.value, venue:venue.value.trim().slice(0,80), note:note.value.trim().slice(0,240)}));
+    const base = m ? Object.assign({}, IDX.matches.get(id)) : {selected:[], scoreFor:'', scoreAgainst:'', publicToken:genToken(), competition:'championnat', round:'', status:'prevu', statusNote:'', createdAt:Date.now()};
+    Store.set('matches', id, Object.assign(base, {opponent:opp.value.trim().slice(0,60), home, date:date.value, time:time.value, meetTime:meet.value, venue:venue.value.trim().slice(0,80), note:note.value.trim().slice(0,240), competition:comp.value, round:round.value.trim().slice(0,30), status:mst.value, statusNote:stNote.value.trim().slice(0,140)}));
     ui.matchId = id; closeSheet();
     toast(m ? 'Match modifié' : 'Match créé');
     if (route() !== 'convocations') location.hash = 'convocations';
@@ -878,7 +933,7 @@ function selectionSheet(m){
     boxes.forEach(({cb,lab}) => { cb.disabled = !cb.checked && chosen.size >= MAX_SHEET; lab.classList.toggle('on', cb.checked); });
   }
   body.append(h('div',{class:'row between',style:'margin-bottom:8px'}, h('span',{class:'muted small'},'14 joueuses maximum sur la feuille de match.'), counter), gkWarn);
-  POS.forEach(pos => {
+  POS_GROUPS.forEach(pos => {
     const ps = activePlayers().filter(p => posOf(p) === pos);
     if (!ps.length) return;
     body.append(h('div',{class:'grouph'}, POS_PLURAL[pos]));
@@ -977,7 +1032,7 @@ VIEWS.compo = () => {
       numBadge(p), h('span',{class:'nm'}, shortName(p)), h('span',{class:'bl'}, tags.length ? tags.join(' ') : posOf(p)));
   };
   const bench = h('section',{class:'panel','data-testid':'bench-list'}, h('h2',null,'Présentes (' + pres.length + ')'));
-  POS.forEach(pos => { const ps = pres.filter(p => posOf(p) === pos); if (!ps.length) return;
+  POS_GROUPS.forEach(pos => { const ps = pres.filter(p => posOf(p) === pos); if (!ps.length) return;
     bench.append(h('div',{class:'grouph'}, POS_PLURAL[pos]), h('div',{class:'chips'}, ps.map(chipFor))); });
   wrap.append(bench);
 
@@ -1015,7 +1070,8 @@ function saveMinutes(inp, mid, pid){
 function slotLabel(k){ if (k === 'gk') return 'Gardienne'; const f = SLOTS.find(x => x[0] === k); return f ? f[1] : k; }
 function balance(B){
   const missing = []; if (!B.fixo || !P(B.fixo)) missing.push('Fixo'); if (!B.pivot || !P(B.pivot)) missing.push('Pivot');
-  const offPos = SLOTS.filter(([k]) => B[k] && P(B[k]) && !isGK(P(B[k])) && posOf(P(B[k])) !== (k === 'alaG' || k === 'alaD' ? 'Ala' : k === 'fixo' ? 'Fixo' : 'Pivot')).map(([,lab]) => lab);
+  const want = k => k === 'alaG' || k === 'alaD' ? 'Ala' : k === 'fixo' ? 'Fixo' : 'Pivot';
+  const offPos = SLOTS.filter(([k]) => B[k] && P(B[k]) && !isGK(P(B[k])) && posOf(P(B[k])) !== want(k) && !secOf(P(B[k])).includes(want(k))).map(([,l]) => l);
   return {ok: !missing.length, missing, offPos};
 }
 function assign(mid, slot, pid){
@@ -1086,10 +1142,10 @@ function onSlot(key){
 VIEWS.stats = () => {
   const l = loadingOrEmpty(); if (l) return l;
   const wrap = h('div', null, h('h1',null,'Stats et entraînements'));
-  const tabs = [['effectif','Effectif'],['matchs','Matchs'],['saison','Saison'],['entrainements','Séances'],['championnat','Championnat']];
+  const tabs = [['effectif','Effectif'],['matchs','Matchs'],['saison','Saison'],['entrainements','Séances'],['equipements','Équipements'],['championnat','Championnat']];
   wrap.append(h('div',{class:'seg wrap',role:'tablist','aria-label':'Sections'}, tabs.map(([k,lab]) =>
     h('button',{type:'button',role:'tab','aria-selected':String(ui.statsTab === k),'aria-pressed':String(ui.statsTab === k),'data-testid':'stats-tab-' + k,onclick(){ ui.statsTab = k; render(); }}, lab))));
-  wrap.append(({effectif:viewRoster, matchs:viewMatchStats, saison:viewSeason, entrainements:viewTrainings, championnat:viewFFF})[ui.statsTab] ? ({effectif:viewRoster, matchs:viewMatchStats, saison:viewSeason, entrainements:viewTrainings, championnat:viewFFF})[ui.statsTab]() : viewRoster());
+  wrap.append(({effectif:viewRoster, matchs:viewMatchStats, saison:viewSeason, entrainements:viewTrainings, equipements:viewEquipment, championnat:viewFFF})[ui.statsTab] ? ({effectif:viewRoster, matchs:viewMatchStats, saison:viewSeason, entrainements:viewTrainings, equipements:viewEquipment, championnat:viewFFF})[ui.statsTab]() : viewRoster());
   if (ui.auth === 'ok') wrap.append(h('section',{class:'panel flat',style:'margin-top:20px','data-testid':'account'}, h('h2',null,'Compte'),
     h('p',{class:'muted',style:'overflow-wrap:anywhere'}, 'Connecté : ' + ui.userEmail),
     h('button',{type:'button',class:'btn quiet','data-testid':'logout',onclick:logout},'Se déconnecter')));
@@ -1106,12 +1162,12 @@ function viewRoster(){
     return box;
   }
   const listEl = h('ul',{class:'list','data-testid':'player-list'});
-  POS.forEach(pos => {
+  POS_GROUPS.forEach(pos => {
     const ps = act.filter(p => posOf(p) === pos); if (!ps.length) return;
     listEl.append(h('li',{class:'grouph'}, h('span',null,POS_PLURAL[pos]), h('span',null,String(ps.length))));
     ps.forEach(p => listEl.append(h('li',{'data-testid':'player-row','data-player':p.id},
       h('button',{type:'button',class:'item',onclick(){ if (ui.owner) playerSheet(p); },'aria-label':'Modifier ' + fullName(p)},
-        numBadge(p), h('div',{class:'grow'}, h('div',{class:'t'}, fullName(p)), h('div',{class:'s'}, posOf(p), ', pied ', str(p.foot || 'droit').toLowerCase())),
+        numBadge(p), h('div',{class:'grow'}, h('div',{class:'t'}, fullName(p)), h('div',{class:'s'}, posText(p), str(p.number) === '' ? ', sans numéro' : '')),
         p.sample ? h('span',{class:'tag'},'exemple') : null))));
   });
   box.append(h('section',{class:'panel'}, listEl));
@@ -1126,11 +1182,15 @@ function viewRoster(){
   return box;
 }
 function playerSheet(p){
-  const v = p || {position:'Ala', foot:'Droit'};
+  const v = p || {position:POS_ND, foot:'Droit'};
   const fn = h('input',{class:'inp',type:'text',maxlength:40,value:str(v.firstName),autocomplete:'off'});
   const ln = h('input',{class:'inp',type:'text',maxlength:40,value:str(v.lastName),autocomplete:'off'});
   const nb = h('input',{class:'inp',type:'number',inputmode:'numeric',min:0,max:99,value:str(v.number)});
-  const ps = h('select',{class:'inp',value:posOf(v)}, POS.map(x => h('option',{value:x},x)));
+  const ps = h('select',{class:'inp',value:posOf(v)}, POS_GROUPS.map(x => h('option',{value:x},x)));
+  const sec = new Set(secOf(v));
+  const secBox = h('div',{class:'chips',role:'group','aria-label':'Postes secondaires','data-testid':'player-secondary',style:'margin-bottom:12px'}, POS.map(x =>
+    h('label',{class:'chip' + (sec.has(x) ? ' picked' : ''),style:'padding:4px 12px'}, h('input',{type:'checkbox',checked:sec.has(x),value:x,'data-testid':'player-sec-' + x,style:'width:20px;height:20px;accent-color:var(--court)',
+      onchange(e){ if (e.target.checked) sec.add(x); else sec.delete(x); e.target.parentNode.classList.toggle('picked', e.target.checked); }}), x)));
   let foot = FEET.includes(v.foot) ? v.foot : 'Droit';
   const err = h('p',{class:'err',role:'alert'});
   function save(){
@@ -1144,12 +1204,13 @@ function playerSheet(p){
       nb.setAttribute('aria-invalid','true'); err.textContent = 'Le numéro ' + n + ' est déjà porté par ' + fullName(o) + '.'; nb.focus(); return;
     }
     const base = p ? Object.assign({}, IDX.players.get(id)) : {archived:false, sample:false, createdAt:Date.now()};
-    Store.set('players', id, Object.assign(base, {firstName:fn.value.trim().slice(0,40), lastName:ln.value.trim().slice(0,40), number:n, position:ps.value, foot}));
+    Store.set('players', id, Object.assign(base, {firstName:fn.value.trim().slice(0,40), lastName:ln.value.trim().slice(0,40), number:n, position:ps.value, secondary:POS.filter(x => sec.has(x) && x !== ps.value), foot}));
     closeSheet(); toast(p ? 'Joueuse modifiée' : 'Joueuse ajoutée');
   }
   const body = h('form',{'data-testid':'player-form',onsubmit(e){ e.preventDefault(); save(); }},
     h('div',{class:'grid2'}, field('Prénom', fn, 'player-first'), field('Nom', ln, 'player-last')),
     h('div',{class:'grid2'}, field('Numéro', nb, 'player-number'), field('Poste principal', ps, 'player-position')),
+    h('span',{class:'flabel'},'Postes secondaires (facultatif)'), secBox,
     h('span',{class:'flabel'},'Pied fort'),
     segRadio('Pied fort', FEET.map(x => [x,x]), foot, x => foot = x), err,
     h('button',{type:'submit',class:'sr',tabindex:'-1'},'Enregistrer'));
@@ -1177,10 +1238,12 @@ function viewMatchStats(){
     const a = sf.value.trim(), b = sa.value.trim();
     const ok = x => x === '' || (/^\d{1,2}$/.test(x));
     if (!ok(a) || !ok(b)){ toast('Score entre 0 et 99.'); return; }
-    Store.update('matches', m.id, {scoreFor: a === '' ? '' : Number(a), scoreAgainst: b === '' ? '' : Number(b)});
+    const upd = {scoreFor: a === '' ? '' : Number(a), scoreAgainst: b === '' ? '' : Number(b)};
+    if (a !== '' && b !== '' && (!m.status || m.status === 'prevu')) upd.status = 'joue';
+    Store.update('matches', m.id, upd);
   };
   sf.addEventListener('change', saveScore); sa.addEventListener('change', saveScore);
-  box.append(h('section',{class:'panel'}, h('div',{class:'row between'}, h('h2',{style:'margin:0'},'Score final'), resultTag(m)),
+  box.append(h('section',{class:'panel'}, h('div',{class:'row between'}, h('h2',{style:'margin:0'},'Score final'), h('div',null, resultTag(m), ' ', statusTag(m))),
     h('div',{style:'display:grid;grid-template-columns:1fr auto 1fr;gap:10px;align-items:end;margin-top:10px'},
       h('label',{class:'f',style:'margin:0'}, h('span',null,'MMF'), sf), h('span',{class:'score',style:'padding-bottom:4px'},'–'),
       h('label',{class:'f',style:'margin:0'}, h('span',{style:'overflow-wrap:anywhere'}, str(m.opponent) || 'Adversaire'), sa))));
@@ -1249,63 +1312,210 @@ function viewSeason(){
     h('p',{class:'small muted',style:'margin-top:10px'},'Présence match : réponses Présente sur les convocations répondues.')));
   return box;
 }
+function ymd(d){ return d.getFullYear() + '-' + pad(d.getMonth()+1) + '-' + pad(d.getDate()); }
+function setting(id){ return IDX.settings.get(id) || {}; }
+function trainingRule(){ const r = setting('training'); return r && r.enabled !== false && Number.isInteger(r.weekday) && r.weekday >= 0 && r.weekday <= 6 && /^\d{2}:\d{2}$/.test(str(r.time)) ? r : null; }
+function tStatus(t){ const v = str(t.status); if (TSTATUS.some(x => x[0] === v)) return v; return Array.isArray(t.present) && t.present.length && str(t.date) <= todayStr() ? 'maintenue' : 'prevue'; }
+function tNames(t){ return Array.isArray(t.present) ? t.present.filter(id => IDX.players.has(id)) : []; }
+function tCount(t){ return Math.max(tNames(t).length, int(t.pollCount)); }
+function tHeld(t){ const st = tStatus(t); return st === 'maintenue' || st === 'specifique' || (st === 'prevue' && str(t.date) < todayStr() && tCount(t) > 0); }
+function sessionsAll(){
+  const stored = S.trainings.map(t => Object.assign({}, t));
+  const dates = new Set(stored.map(t => str(t.date)));
+  const rule = trainingRule(); const out = stored.slice();
+  if (rule){
+    const d = parseD(todayStr()); d.setDate(d.getDate() + (rule.weekday - d.getDay() + 7) % 7);
+    const n = Math.min(26, Math.max(1, int(rule.weeks) || 8));
+    for (let i = 0; i < n; i++){ const ds = ymd(d); if (!dates.has(ds)) out.push({id:'t-' + ds, date:ds, time:str(rule.time), venue:str(rule.venue), theme:str(rule.theme), status:'prevue', present:[], pollCount:'', cancelReason:'', virtual:true}); d.setDate(d.getDate() + 7); }
+  }
+  return out;
+}
+function nextSession(){ const t = todayStr(); return sessionsAll().filter(x => str(x.date) >= t && tStatus(x) !== 'annulee').sort((a,b) => (str(a.date)+str(a.time)).localeCompare(str(b.date)+str(b.time)))[0] || null; }
+function venueShort(v){ return str(v).replace(/^gymnase\s+/i,'') || 'lieu à préciser'; }
+function hourShort(t){ const m = /^(\d{2}):(\d{2})$/.exec(str(t)); return m ? int(m[1]) + 'h' + (m[2] === '00' ? '' : m[2]) : ''; }
+function pollMessage(t){ const d = parseD(t.date); return 'Entraînement ' + (d ? DAYS[d.getDay()] + ' ' + pad(d.getDate()) + '/' + pad(d.getMonth()+1) : '') + ' ' + hourShort(t.time) + ' – ' + venueShort(t.venue) + ' : Présente / Absente ?'; }
+function tTag(t){ const st = tStatus(t); return h('span',{class:'tag ' + (st === 'annulee' ? 'bad' : st === 'prevue' ? '' : 'ok'),'data-testid':'training-status'}, lab(TSTATUS, st)); }
+function sessionItem(t){
+  const d = parseD(t.date); const st = tStatus(t); const names = tNames(t).length; const poll = int(t.pollCount);
+  const sub = st === 'annulee' ? (str(t.cancelReason) || 'Annulée')
+    : names ? plural(names, 'présente nommée', 'présentes nommées') + (poll > names ? ', ' + poll + ' au sondage' : '')
+    : poll ? poll + ' au sondage' : (str(t.date) >= todayStr() ? 'Présences à venir' : 'Présences non saisies');
+  return h('li',{class: str(t.date) < todayStr() ? 'past' : ''}, h('button',{type:'button',class:'item','data-testid':'training-item','data-date':str(t.date),onclick(){ if (ui.owner) trainingSheet(t); }},
+    h('div',{class:'datebox','aria-hidden':'true'}, h('b',null, d ? String(d.getDate()) : '?'), h('span',null, d ? fMon.format(d) : '')),
+    h('div',{class:'grow'}, h('div',{class:'t'}, str(t.theme) || 'Séance', t.virtual ? h('span',{class:'tag',style:'margin-left:6px'},'récurrente') : null),
+      h('div',{class:'s'}, dLong(t.date), tFmt(t.time) ? ', ' + tFmt(t.time) : '', str(t.venue) ? ', ' + str(t.venue) : ''),
+      h('div',{class:'s'}, sub)), tTag(t)));
+}
 function viewTrainings(){
-  const box = h('div');
-  const ts = S.trainings.slice().sort((a,b) => (str(b.date)+str(b.time)).localeCompare(str(a.date)+str(a.time)));
-  box.append(h('div',{class:'row between',style:'margin-bottom:12px'}, h('p',{class:'muted',style:'margin:0'}, plural(ts.length,'séance','séances')),
+  const box = h('div'); const t0 = todayStr();
+  const rule = trainingRule();
+  box.append(h('section',{class:'panel flat','data-testid':'training-rule'}, h('div',{class:'row between'},
+    h('div',{class:'grow'}, h('h3',{style:'margin:0'},'Séance récurrente'),
+      h('p',{class:'small muted',style:'margin:2px 0 0'}, rule ? 'Chaque ' + DAYS[rule.weekday] + ' à ' + tFmt(rule.time) + (str(rule.venue) ? ', ' + str(rule.venue) : '') + '. Les ' + (int(rule.weeks) || 8) + ' prochaines s’affichent automatiquement.' : 'Aucune récurrence réglée.')),
+    ui.owner ? h('button',{type:'button',class:'btn quiet','data-testid':'rule-edit',onclick:ruleSheet}, rule ? 'Régler' : 'Définir') : null)));
+  const all = sessionsAll();
+  box.append(h('div',{class:'row between',style:'margin-bottom:12px'}, h('p',{class:'muted',style:'margin:0'}, plural(S.trainings.length,'séance enregistrée','séances enregistrées')),
     ui.owner ? h('button',{type:'button',class:'btn','data-testid':'new-training',onclick(){ trainingSheet(null); }}, icon('M12 5v14M5 12h14'),'Nouvelle séance') : null));
-  if (!ts.length) box.append(h('div',{class:'panel empty'}, h('h2',null,'Aucune séance'), h('p',{class:'muted'},'Créez une séance, choisissez le thème puis cochez les présentes.')));
-  else box.append(h('section',{class:'panel'}, h('ul',{class:'list','data-testid':'training-list'}, ts.map(t => {
-    const d = parseD(t.date); const n = Array.isArray(t.present) ? t.present.filter(id => IDX.players.has(id)).length : 0;
-    return h('li',null, h('button',{type:'button',class:'item','data-testid':'training-item',onclick(){ if (ui.owner) trainingSheet(t); }},
-      h('div',{class:'datebox','aria-hidden':'true'}, h('b',null, d ? String(d.getDate()) : '?'), h('span',null, d ? fMon.format(d) : '')),
-      h('div',{class:'grow'}, h('div',{class:'t'}, str(t.theme) || 'Séance'), h('div',{class:'s'}, dLong(t.date), tFmt(t.time) ? ', ' + tFmt(t.time) : '', str(t.venue) ? ', ' + str(t.venue) : ''),
-        h('div',{class:'s'}, plural(n,'présente','présentes')))));
-  }))));
-  const past = S.trainings.filter(t => str(t.date) <= todayStr());
-  const att = activePlayers().map(p => { const n = past.filter(t => Array.isArray(t.present) && t.present.includes(p.id)).length; return {p, n, rate: past.length ? Math.round(n/past.length*100) : 0}; })
+  const up = all.filter(t => str(t.date) >= t0).sort((a,b) => (str(a.date)+str(a.time)).localeCompare(str(b.date)+str(b.time)));
+  const past = all.filter(t => str(t.date) < t0).sort((a,b) => (str(b.date)+str(b.time)).localeCompare(str(a.date)+str(a.time)));
+  if (!all.length) box.append(h('div',{class:'panel empty'}, h('h2',null,'Aucune séance'), h('p',{class:'muted'},'Réglez la séance récurrente ou créez une séance, puis saisissez les présences.')));
+  if (up.length) box.append(h('section',{class:'panel'}, h('h2',null,'Prochaines séances'), h('ul',{class:'list','data-testid':'training-list'}, up.map(sessionItem))));
+  if (past.length) box.append(h('section',{class:'panel'}, h('h2',null,'Séances passées'), h('ul',{class:'list','data-testid':'training-past'}, past.map(sessionItem))));
+  // bilan
+  const done = S.trainings.filter(t => str(t.date) <= t0);
+  const held = done.filter(tHeld); const canc = done.filter(t => tStatus(t) === 'annulee');
+  const withCount = held.filter(t => tCount(t) > 0);
+  const avg = withCount.length ? withCount.reduce((a,t) => a + tCount(t), 0) / withCount.length : 0;
+  box.append(h('section',{class:'panel','data-testid':'training-summary'}, h('h2',null,'Bilan des séances'),
+    h('div',{class:'record'}, h('div',null, h('b',{style:'color:var(--ok)'}, String(held.length)), held.length > 1 ? 'Maintenues' : 'Maintenue'),
+      h('div',null, h('b',{style:'color:var(--bad)'}, String(canc.length)), canc.length > 1 ? 'Annulées' : 'Annulée'),
+      h('div',null, h('b',null, avg ? avg.toLocaleString('fr-FR',{maximumFractionDigits:1}) : '–'), 'Présentes en moyenne')),
+    h('p',{class:'small muted',style:'margin:10px 0 0'}, 'Moyenne sur les séances maintenues : nombre du sondage WhatsApp ou présentes cochées (le plus grand des deux).')));
+  const named = held.filter(t => tNames(t).length);
+  const att = activePlayers().map(p => { const n = named.filter(t => tNames(t).includes(p.id)).length; return {p, n, rate: named.length ? Math.round(n/named.length*100) : 0}; })
     .sort((a,b) => b.rate - a.rate || byPos(a.p,b.p));
-  if (att.length) box.append(h('section',{class:'panel'}, h('h2',null,'Taux de présence'),
-    h('p',{class:'small muted'}, past.length ? 'Sur ' + plural(past.length,'séance passée','séances passées') + ' (jusqu’à aujourd’hui).' : 'Aucune séance passée pour le moment.'),
+  if (att.length) box.append(h('section',{class:'panel'}, h('h2',null,'Taux de présence par joueuse'),
+    h('p',{class:'small muted','data-testid':'attendance-note'}, named.length ? 'Calculé uniquement sur ' + plural(named.length,'séance maintenue','séances maintenues') + ' où les noms des présentes sont saisis. Les sondages WhatsApp ne donnent que le nombre.' : 'Aucune séance avec les noms des présentes : cochez-les dans une séance pour suivre chaque joueuse.'),
     h('div',{'data-testid':'attendance-list'}, att.map(x => h('div',{class:'minrow','data-testid':'attendance-row','data-player':x.p.id,style:'grid-template-columns:1fr 64px'},
-      h('div',null, h('div',{style:'font-weight:600;overflow-wrap:anywhere'}, fullName(x.p)), h('div',{class:'bar',style:'margin-top:6px'}, h('i',{style:'width:' + x.rate + '%'}))),
+      h('div',null, h('div',{style:'font-weight:600;overflow-wrap:anywhere'}, fullName(x.p), h('span',{class:'small muted'}, ' ' + x.n + '/' + named.length)), h('div',{class:'bar',style:'margin-top:6px'}, h('i',{style:'width:' + x.rate + '%'}))),
       h('div',{style:'text-align:right;font-weight:700','data-testid':'attendance-rate'}, x.rate + ' %'))))));
   return box;
 }
+function ruleSheet(){
+  const r = setting('training');
+  const day = h('select',{class:'inp',value:String(Number.isInteger(r.weekday) ? r.weekday : 1)}, [1,2,3,4,5,6,0].map(i => h('option',{value:String(i)}, DAYS[i].charAt(0).toUpperCase() + DAYS[i].slice(1))));
+  const time = h('input',{class:'inp',type:'time',value:str(r.time) || '20:00'});
+  const venue = h('input',{class:'inp',type:'text',maxlength:80,value:str(r.venue),placeholder:'Gymnase Bessière'});
+  const theme = h('input',{class:'inp',type:'text',maxlength:60,value:str(r.theme),list:'themes',placeholder:'Facultatif'});
+  const weeks = h('input',{class:'inp',type:'number',inputmode:'numeric',min:1,max:26,value:String(int(r.weeks) || 8)});
+  const on = h('input',{type:'checkbox',checked:r.enabled !== false || !Object.keys(r).length});
+  const err = h('p',{class:'err',role:'alert'});
+  const save = () => {
+    if (!/^\d{2}:\d{2}$/.test(time.value)){ err.textContent = 'Indiquez l’heure.'; time.focus(); return; }
+    const w = int(weeks.value); if (w < 1 || w > 26){ err.textContent = 'Entre 1 et 26 semaines.'; weeks.focus(); return; }
+    Store.set('settings', 'training', {enabled:on.checked, weekday:int(day.value), time:time.value, venue:venue.value.trim().slice(0,80), theme:theme.value.trim().slice(0,60), weeks:w});
+    closeSheet(); toast('Récurrence enregistrée');
+  };
+  openSheet('Séance récurrente', h('form',{'data-testid':'rule-form',onsubmit(e){ e.preventDefault(); save(); }},
+    h('label',{class:'check' + (on.checked ? ' on' : '')}, on, h('span',{class:'grow'},'Afficher les séances récurrentes')),
+    h('div',{class:'grid2'}, field('Jour', day, 'rule-day'), field('Heure', time, 'rule-time')),
+    field('Lieu', venue, 'rule-venue'), field('Thème par défaut', theme, 'rule-theme'), field('Semaines affichées', weeks, 'rule-weeks'),
+    h('datalist',{id:'themes'}, THEMES.map(x => h('option',{value:x}))), err,
+    h('p',{class:'small muted'},'Une séance n’est enregistrée que lorsque vous la modifiez (présences, thème, annulation).'),
+    h('button',{type:'submit',class:'sr',tabindex:'-1'},'Enregistrer')),
+    [h('button',{type:'button',class:'btn quiet',onclick:closeSheet},'Annuler'), h('button',{type:'button',class:'btn','data-testid':'rule-save',onclick:save},'Enregistrer')]);
+}
 function trainingSheet(t){
-  const v = t || {date:todayStr(), time:'19:30', present:[]};
+  const rule = trainingRule();
+  const v = t || {date:todayStr(), time: rule ? str(rule.time) : '20:00', venue: rule ? str(rule.venue) : '', theme: rule ? str(rule.theme) : '', present:[]};
   const date = h('input',{class:'inp',type:'date',value:str(v.date)});
   const time = h('input',{class:'inp',type:'time',value:str(v.time)});
   const venue = h('input',{class:'inp',type:'text',maxlength:80,value:str(v.venue),placeholder:'Gymnase'});
   const theme = h('input',{class:'inp',type:'text',maxlength:60,value:str(v.theme),list:'themes',placeholder:'Sortie de pressing, 3-1, 5c4…'});
   const dl = h('datalist',{id:'themes'}, THEMES.map(x => h('option',{value:x})));
+  let status = t ? tStatus(t) : null; // null = automatique selon la date
+  const reason = h('input',{class:'inp',type:'text',maxlength:100,value:str(v.cancelReason),placeholder:'Pas assez de présentes, gymnase fermé…'});
+  const poll = h('input',{class:'inp',type:'number',inputmode:'numeric',min:0,max:40,value:str(v.pollCount),placeholder:'Facultatif'});
+  const reasonWrap = h('div',null, field('Motif d’annulation', reason, 'training-cancel-reason'));
+  const syncReason = () => { reasonWrap.hidden = status !== 'annulee'; };
   const chosen = new Set(Array.isArray(v.present) ? v.present : []);
   const err = h('p',{class:'err',role:'alert'});
   const cnt = h('span',{class:'tag'});
-  const upd = () => cnt.textContent = chosen.size + ' présentes';
+  const upd = () => cnt.textContent = chosen.size + ' cochée' + (chosen.size > 1 ? 's' : '');
   const list = h('div',{'data-testid':'training-attendance'});
-  POS.forEach(pos => { const ps = activePlayers().filter(p => posOf(p) === pos); if (!ps.length) return;
+  POS_GROUPS.forEach(pos => { const ps = activePlayers().filter(p => posOf(p) === pos); if (!ps.length) return;
     list.append(h('div',{class:'grouph'}, POS_PLURAL[pos]));
-    ps.forEach(p => { const lab = h('label',{class:'check' + (chosen.has(p.id) ? ' on' : '')});
-      const cb = h('input',{type:'checkbox',checked:chosen.has(p.id),'data-testid':'training-player','data-player':p.id,onchange(e){ if (e.target.checked) chosen.add(p.id); else chosen.delete(p.id); lab.classList.toggle('on', e.target.checked); upd(); }});
-      lab.append(cb, numBadge(p), h('span',{class:'grow'}, fullName(p))); list.append(lab); }); });
+    ps.forEach(p => { const lb = h('label',{class:'check' + (chosen.has(p.id) ? ' on' : '')});
+      const cb = h('input',{type:'checkbox',checked:chosen.has(p.id),'data-testid':'training-player','data-player':p.id,onchange(e){ if (e.target.checked) chosen.add(p.id); else chosen.delete(p.id); lb.classList.toggle('on', e.target.checked); upd(); }});
+      lb.append(cb, numBadge(p), h('span',{class:'grow'}, fullName(p))); list.append(lb); }); });
   upd();
   function save(){
     if (!parseD(date.value)){ date.setAttribute('aria-invalid','true'); err.textContent = 'Indiquez la date de la séance.'; date.focus(); return; }
-    const id = t ? t.id : uid();
-    Store.set('trainings', id, {date:date.value, time:time.value, venue:venue.value.trim().slice(0,80), theme:theme.value.trim().slice(0,60), present:[...chosen].filter(x => IDX.players.has(x)), createdAt: t ? (t.createdAt || 0) : Date.now()});
-    closeSheet(); toast(t ? 'Séance modifiée' : 'Séance créée');
+    const pc = poll.value.trim() === '' ? '' : Number(poll.value);
+    if (pc !== '' && (!Number.isInteger(pc) || pc < 0 || pc > 40)){ poll.setAttribute('aria-invalid','true'); err.textContent = 'Nombre au sondage : 0 à 40.'; poll.focus(); return; }
+    const st = status || (date.value <= todayStr() ? 'maintenue' : 'prevue');
+    const id = t && !t.virtual ? t.id : (IDX.trainings.has('t-' + date.value) ? uid() : 't-' + date.value);
+    Store.set('trainings', id, {date:date.value, time:time.value, venue:venue.value.trim().slice(0,80), theme:theme.value.trim().slice(0,60), status:st,
+      cancelReason: st === 'annulee' ? reason.value.trim().slice(0,100) : '', pollCount:pc, present:[...chosen].filter(x => IDX.players.has(x)), createdAt: t && t.createdAt ? t.createdAt : Date.now()});
+    closeSheet(); toast(t && !t.virtual ? 'Séance modifiée' : 'Séance enregistrée');
   }
   const body = h('form',{'data-testid':'training-form',onsubmit(e){ e.preventDefault(); save(); }},
     h('div',{class:'grid2'}, field('Date', date, 'training-date'), field('Heure', time, 'training-time')),
-    field('Lieu', venue, 'training-venue'), field('Thème', theme, 'training-theme'), dl, err,
-    h('div',{class:'row between'}, h('h3',{style:'margin:0'},'Présentes'), cnt), list,
+    field('Lieu', venue, 'training-venue'), field('Thème', theme, 'training-theme'), dl,
+    h('span',{class:'flabel'},'Statut'),
+    segRadio('Statut de la séance', TSTATUS, status || '', x => { status = x; syncReason(); }), reasonWrap,
+    field('Présentes au sondage WhatsApp', poll, 'training-poll-count'), err,
+    h('div',{class:'row between'}, h('h3',{style:'margin:0'},'Présentes nommées'), cnt),
+    h('p',{class:'small muted',style:'margin:2px 0 6px'},'Cochez si vous connaissez les noms : seules ces séances comptent dans le taux par joueuse.'), list,
     h('button',{type:'submit',class:'sr',tabindex:'-1'},'Enregistrer'));
-  if (t) body.append(h('button',{type:'button',class:'btn danger block',style:'margin-top:12px','data-testid':'training-delete',onclick(){
+  syncReason();
+  if (t && !t.virtual) body.append(h('button',{type:'button',class:'btn danger block',style:'margin-top:12px','data-testid':'training-delete',onclick(){
     const snap = Object.assign({}, IDX.trainings.get(t.id)); Store.remove('trainings', t.id); closeSheet();
     toast('Séance supprimée', () => Store.set('trainings', t.id, snap)); }},'Supprimer la séance'));
-  openSheet(t ? 'Modifier la séance' : 'Nouvelle séance', body,
-    [h('button',{type:'button',class:'btn quiet',onclick:closeSheet},'Annuler'), h('button',{type:'button',class:'btn','data-testid':'training-save',onclick:save}, t ? 'Enregistrer' : 'Créer la séance')]);
+  openSheet(t ? (t.virtual ? 'Séance prévue' : 'Modifier la séance') : 'Nouvelle séance', body,
+    [h('button',{type:'button',class:'btn quiet',onclick:closeSheet},'Annuler'), h('button',{type:'button',class:'btn','data-testid':'training-save',onclick:save}, t && !t.virtual ? 'Enregistrer' : 'Enregistrer la séance')]);
+}
+
+/* ---------- Équipements ---------- */
+function eqOf(pid){ return IDX.equipment.get(pid) || null; }
+function eqAmount(){ const a = Number(setting('equipment').amount); return Number.isFinite(a) && a >= 0 ? a : 170; }
+function eqSizesGiven(e){ return !!e && ['jacket','tshirt','shorts','tracksuit'].some(k => str(e[k]).trim()); }
+const fmtEur = n => new Intl.NumberFormat('fr-FR',{maximumFractionDigits:2}).format(n) + ' €';
+function equipReminder(rows){
+  const unpaid = rows.filter(x => !x.paid).map(x => str(x.p.firstName) || fullName(x.p));
+  const nosize = rows.filter(x => !x.sizes).map(x => str(x.p.firstName) || fullName(x.p));
+  const L = ['*Équipements MMF R1 féminine*', ''];
+  if (unpaid.length) L.push('Pack licence + équipements (' + fmtEur(eqAmount()) + ') pas encore réglé : ' + unpaid.join(', ') + '.');
+  if (nosize.length) L.push('Tailles pas encore transmises : ' + nosize.join(', ') + '.');
+  L.push('', 'Merci de régulariser rapidement.');
+  return L.join('\n');
+}
+function viewEquipment(){
+  const box = h('div',{'data-testid':'equip-view'});
+  const rows = activePlayers().map(p => { const e = eqOf(p.id); return {p, e, paid: !!(e && e.paid), sizes: eqSizesGiven(e)}; });
+  const paid = rows.filter(x => x.paid).length; const amount = eqAmount();
+  const amt = h('input',{class:'inp',type:'number',inputmode:'decimal',min:0,max:2000,step:1,value:String(amount),'data-testid':'equip-amount',style:'max-width:120px',
+    onchange(e){ const n = Number(e.target.value); if (!Number.isFinite(n) || n < 0 || n > 2000){ toast('Montant entre 0 et 2 000 €.'); e.target.value = String(amount); return; } Store.set('settings','equipment', Object.assign({}, setting('equipment'), {amount:n})); }});
+  const pending = rows.filter(x => !x.paid || !x.sizes);
+  box.append(h('section',{class:'panel'}, h('h2',null,'Pack licence et équipements'),
+    h('p',{class:'score','data-testid':'equip-counter',style:'font-size:30px;margin:4px 0 8px'}, paid + '/' + rows.length + ' payé · ' + fmtEur((rows.length - paid) * amount) + ' restant'),
+    h('label',{class:'f row',style:'gap:10px'}, h('span',{style:'margin:0'},'Montant par joueuse (€)'), amt),
+    h('div',{class:'row'},
+      h('button',{type:'button',class:'btn quiet','aria-pressed':String(!!ui.equipUnpaid),'data-testid':'equip-filter-unpaid',onclick(){ ui.equipUnpaid = !ui.equipUnpaid; render(); }}, ui.equipUnpaid ? 'Voir tout le monde' : 'Pas encore payé'),
+      pending.length ? h('a',{class:'btn wa grow',href:'https://wa.me/?text=' + encodeURIComponent(equipReminder(rows)),target:'_blank',rel:'noopener','data-testid':'equip-reminder'},'Relance WhatsApp') : h('span',{class:'tag ok'},'Tout est réglé'))));
+  const shown = ui.equipUnpaid ? rows.filter(x => !x.paid) : rows;
+  const table = h('table',{class:'stack equip','data-testid':'equip-table'},
+    h('thead',null, h('tr',null, h('th',{scope:'col',class:'rk'},'#'), h('th',{scope:'col'},'Joueuse'), EQUIP.map(([,l]) => h('th',{scope:'col'},l)), h('th',{scope:'col'},'Paiement'))),
+    h('tbody',null, shown.map(x => h('tr',{'data-testid':'equip-row','data-player':x.p.id},
+      h('td',{class:'rk','data-label':'N°'}, str(x.p.number) || '–'),
+      h('td',{class:'nm','data-label':'Joueuse'}, h('button',{type:'button',class:'linkbtn','data-testid':'equip-edit',onclick(){ if (ui.owner) equipSheet(x.p); },'aria-label':'Modifier les tailles de ' + fullName(x.p)}, fullName(x.p)),
+        x.sizes ? null : h('span',{class:'tag warn',style:'margin-left:6px'},'Tailles manquantes')),
+      EQUIP.map(([k,l]) => h('td',{'data-label':l}, x.e && str(x.e[k]) ? str(x.e[k]) : '–')),
+      h('td',{'data-label':'Paiement',class:'payc'}, h('button',{type:'button',class:'status','data-s':x.paid ? 'presente' : 'absente','data-testid':'equip-paid',disabled:!ui.owner,
+        'aria-label':'Paiement de ' + fullName(x.p) + ' : ' + (x.paid ? 'payé' : 'pas encore') + '. Toucher pour changer',
+        onclick(){ Store.set('equipment', x.p.id, Object.assign({playerId:x.p.id}, eqOf(x.p.id) || {}, {paid:!x.paid})); }}, x.paid ? 'Payé' : 'Pas encore'))))));
+  box.append(h('section',{class:'panel'}, h('h2',null, ui.equipUnpaid ? 'Pas encore payé (' + shown.length + ')' : 'Tailles par joueuse'),
+    shown.length ? table : h('p',{class:'muted'},'Tout le monde a payé.')));
+  return box;
+}
+function equipSheet(p){
+  const e = eqOf(p.id) || {};
+  const inputs = {};
+  const body = h('form',{'data-testid':'equip-form',onsubmit(ev){ ev.preventDefault(); save(); }},
+    h('datalist',{id:'sizes'}, ['XS','S','M','L','XL','XXL'].map(x => h('option',{value:x}))),
+    h('div',{class:'grid2'}, EQUIP.map(([k,l]) => {
+      inputs[k] = /Cut$/.test(k) ? h('select',{class:'inp',value:str(e[k])}, ['','Femme','Homme'].map(x => h('option',{value:x}, x || '–')))
+        : h('input',{class:'inp',type:'text',maxlength:30,value:str(e[k]),list: k === 'socks' ? null : 'sizes'});
+      return field(l, inputs[k], 'equip-' + k);
+    })));
+  const paidCb = h('input',{type:'checkbox',checked:!!e.paid,'data-testid':'equip-paid-check'});
+  body.append(h('label',{class:'check' + (e.paid ? ' on' : '')}, paidCb, h('span',{class:'grow'},'Payé (' + fmtEur(eqAmount()) + ')')));
+  function save(){
+    const d = {playerId:p.id, paid:paidCb.checked}; EQUIP.forEach(([k]) => d[k] = inputs[k].value.trim().slice(0,30));
+    Store.set('equipment', p.id, d); closeSheet(); toast('Équipement de ' + fullName(p) + ' enregistré');
+  }
+  openSheet('Équipement : ' + fullName(p), body,
+    [h('button',{type:'button',class:'btn quiet',onclick:closeSheet},'Annuler'), h('button',{type:'button',class:'btn','data-testid':'equip-save',onclick:save},'Enregistrer')]);
 }
 
 /* ---------- Championnat FFF (lecture seule) ---------- */
