@@ -259,6 +259,11 @@ table.equip td.payc .status{min-width:96px}
 /* Planning, schémas */
 .dg{display:block;width:100%;height:auto;border-radius:8px}
 .dg-box{margin:0 0 6px}
+.dg-ctl{margin-top:8px;gap:6px;flex-wrap:nowrap}
+.dg-ctl .btn{padding:8px 12px}
+.dg-ctl .dg-ib{padding:8px;min-width:44px}
+.dg-box>[role=status]{display:block;margin-top:4px}
+.dg .arw.cur line,.dg .arw.cur path{stroke:#FFD23F}
 .dg-empty{position:relative}
 .dg-empty .dg{opacity:.55}
 .dg-empty p{margin:6px 0 8px}
@@ -1638,33 +1643,127 @@ function renderDiagram(raw, opts){
   if (opts.extra) svg.append(opts.extra);
   return svg;
 }
-function animateDiagram(svg, raw, btn){
-  const d = normDiagram(raw); if (!d.arrows.length || REDUCED()) return;
+/* Simulation de l'action : positions des joueuses et ballons étape par étape. */
+function simulateDiagram(d){
+  const W = d.court === 'full' ? 40 : 20, H = 20;
+  const clampP = p => [clampN(p[0], 0, W), clampN(p[1], 0, H)];
+  const dist = (a, b) => Math.hypot(a[0]-b[0], a[1]-b[1]);
   const steps = [...new Set(d.arrows.map(a => a.step))].sort((a,b) => a-b);
-  const groups = [...svg.querySelectorAll('.arw')];
-  const layer = s('g',{class:'anim'}); svg.append(layer);
-  if (btn){ btn.disabled = true; btn.textContent = 'Animation…'; }
-  const finish = () => { groups.forEach(g => g.removeAttribute('opacity')); layer.remove(); svg.dataset.anim = 'done'; if (btn && btn.isConnected){ btn.disabled = false; btn.textContent = 'Rejouer'; } };
-  let si = 0;
-  const runStep = () => {
-    if (!svg.isConnected) return finish();
-    if (si >= steps.length) return finish();
-    const st = steps[si]; svg.dataset.anim = 'step-' + st;
-    groups.forEach(g => { const v = int(g.dataset.step); g.setAttribute('opacity', v < st ? '.45' : v === st ? '1' : '.12'); });
-    const movers = d.arrows.filter(a => a.step === st).map(a => {
-      const m = a.type === 'run' ? s('circle',{r:8,fill:'none',stroke:'#FFD23F','stroke-width':2.4}) : s('circle',{r:4.6,fill:'#FFD23F',stroke:'#111','stroke-width':1.2});
-      layer.append(m); return {a, m};
+  const start = {};
+  d.items.forEach((it, i) => { if (it.kind === 'player' || it.kind === 'ball') start[i] = [it.x, it.y]; });
+  const kindOf = id => String(id).startsWith('v') ? 'ball' : d.items[id].kind;
+  const nearest = (st, kind, p, max, skip) => { let best = null, bd = max; Object.keys(st).forEach(id => { if (kindOf(id) !== kind || (skip && skip.has(id))) return; const dd = dist(st[id], p); if (dd <= bd){ bd = dd; best = id; } }); return best; };
+  let cur = Object.assign({}, start), vb = 0;
+  const plan = steps.map(stp => {
+    const used = new Set(), acts = [], next = Object.assign({}, cur);
+    d.arrows.forEach((a, ai) => {
+      if (a.step !== stp) return;
+      const dir = (() => { const L = dist(a.from, a.to) || 1; return [(a.to[0]-a.from[0])/L, (a.to[1]-a.from[1])/L]; })();
+      if (a.type === 'run' || a.type === 'dribble'){
+        const pid = nearest(cur, 'player', a.from, 2.5, used); if (pid == null) return; used.add(pid);
+        const pTo = clampP(a.to); next[pid] = pTo;
+        const act = {ai, type:a.type, id:pid, from:cur[pid], to:pTo, len: dist(cur[pid], pTo)};
+        if (a.type === 'dribble'){
+          const bid = nearest(cur, 'ball', cur[pid], 2, used);
+          if (bid != null){ used.add(bid); act.ball = bid; act.bFrom = cur[bid]; act.lead = [dir[0]*.7, dir[1]*.7]; next[bid] = clampP([pTo[0] + act.lead[0], pTo[1] + act.lead[1]]); }
+        }
+        acts.push(act);
+      } else {
+        let bid = nearest(cur, 'ball', a.from, 2.5, used);
+        if (bid == null){ const pid = nearest(cur, 'player', a.from, 2.5); if (pid != null) bid = nearest(cur, 'ball', cur[pid], 2, used); }
+        if (bid == null){ bid = 'v' + (vb++); cur[bid] = a.from.slice(); start[bid] = null; }
+        used.add(bid); const bTo = clampP(a.to); next[bid] = bTo;
+        acts.push({ai, type:a.type, id:bid, from:cur[bid], to:bTo, len: dist(cur[bid], bTo)});
+      }
     });
-    const t0 = performance.now(), dur = 950;
-    const tick = now => {
-      if (!svg.isConnected) return finish();
-      const p = Math.min(1, (now - t0) / dur); const e = p < .5 ? 2*p*p : 1 - Math.pow(-2*p + 2, 2) / 2;
-      movers.forEach(({a, m}) => { m.setAttribute('cx', ((a.from[0] + (a.to[0]-a.from[0])*e) * 10).toFixed(1)); m.setAttribute('cy', ((a.from[1] + (a.to[1]-a.from[1])*e) * 10).toFixed(1)); });
-      if (p < 1) requestAnimationFrame(tick); else { setTimeout(() => { layer.replaceChildren(); si++; runStep(); }, 250); }
-    };
-    requestAnimationFrame(tick);
+    const perM = {run:.1, dribble:.13, pass:.05, shot:.04};
+    acts.forEach(x => { x.dur = clampN(x.len * perM[x.type] * 1000, 600, 2000); });
+    const dur = acts.length ? Math.max(...acts.map(x => x.dur)) : 600;
+    const res = {step:stp, acts, dur, before:cur, after:next};
+    cur = next; return res;
+  });
+  return {steps, plan, start};
+}
+function animController(svg, d, ui){
+  const sim = simulateDiagram(d); const n = sim.plan.length; const k = 10;
+  const W = d.court === 'full' ? 400 : 200;
+  const ease = p => p < .5 ? 4*p*p*p : 1 - Math.pow(-2*p + 2, 3) / 2;
+  const arrows = [...svg.querySelectorAll('.arrows .arw')];
+  const itemG = id => svg.querySelector('.items [data-i="' + id + '"]');
+  const layer = s('g',{class:'anim-layer','pointer-events':'none'});
+  const fs = d.court === 'full' ? 20 : 14;
+  const lab = s('text',{x:W - 6,y:fs + 4,'text-anchor':'end','font-size':fs,'font-weight':800,'font-family':'Barlow, sans-serif',fill:'#FFD23F',stroke:'#111','stroke-width':3,'paint-order':'stroke','data-testid':'anim-step-label'});
+  const vballs = {};
+  let k0 = 0, t = 0, mode = 'idle', raf = 0, last = 0, holdUntil = 0, single = false;
+  const virt = id => { if (!vballs[id]){ vballs[id] = s('g',{'data-vball':id}, s('circle',{r:4.6,fill:'#fff',stroke:'#111','stroke-width':1.4}), s('circle',{r:1.7,fill:'#111'})); layer.append(vballs[id]); } return vballs[id]; };
+  const place = (id, p) => {
+    if (String(id).startsWith('v')){ const g = virt(id); g.setAttribute('transform', 'translate(' + (p[0]*k).toFixed(1) + ' ' + (p[1]*k).toFixed(1) + ')'); return; }
+    const g = itemG(id); if (!g) return; const o = sim.start[id];
+    const dx = (p[0] - o[0]) * k, dy = (p[1] - o[1]) * k;
+    if (Math.abs(dx) < .01 && Math.abs(dy) < .01) g.removeAttribute('transform'); else g.setAttribute('transform', 'translate(' + dx.toFixed(1) + ' ' + dy.toFixed(1) + ')');
   };
-  runStep();
+  const lerp = (a, b, e) => [a[0] + (b[0]-a[0])*e, a[1] + (b[1]-a[1])*e];
+  function render(){
+    // k0 = étapes terminées ; t = progression (ms) dans l'étape k0 (si mode play)
+    const playing = t > 0 && k0 < n;
+    const base = k0 === 0 ? sim.start : sim.plan[k0-1].after;
+    const pos = Object.assign({}, base);
+    layer.querySelectorAll('.burst').forEach(b => b.remove());
+    if (playing){
+      const P = sim.plan[k0];
+      P.acts.forEach(a => {
+        const e = ease(Math.min(1, t / a.dur)); const pp = lerp(a.from, a.to, e); pos[a.id] = pp;
+        if (a.ball != null){ const off0 = [a.bFrom[0] - a.from[0], a.bFrom[1] - a.from[1]]; pos[a.ball] = pp.map((v, j) => v + off0[j] + (a.lead[j] - off0[j]) * Math.min(1, e*3)); }
+        if (a.type === 'shot' && t > a.dur){ const q = Math.min(1, (t - a.dur) / 450); layer.append(s('circle',{class:'burst',cx:a.to[0]*k,cy:a.to[1]*k,r:6 + q*20,fill:'none',stroke:'#FFD23F','stroke-width':3*(1-q)+.5,opacity:1-q})); }
+      });
+    }
+    Object.keys(pos).forEach(id => { if (pos[id]) place(id, pos[id]); });
+    Object.keys(vballs).forEach(id => { if (pos[id]) vballs[id].removeAttribute('display'); else vballs[id].setAttribute('display','none'); });
+    const active = mode !== 'idle';
+    const curStep = playing ? sim.plan[k0].step : k0 > 0 ? sim.plan[k0-1].step : null;
+    arrows.forEach(g => { const v = int(g.dataset.step); g.classList.toggle('cur', active && v === curStep); if (active) g.setAttribute('opacity', v === curStep ? '1' : '.28'); else g.removeAttribute('opacity'); });
+    const idx = playing ? k0 + 1 : k0;
+    lab.textContent = idx ? 'Étape ' + idx + '/' + n : 'Départ';
+    if (active && !layer.isConnected) svg.append(layer);
+    if (active && !lab.isConnected) layer.append(lab);
+    if (!active){ layer.remove(); }
+    svg.dataset.anim = !active ? (mode === 'idle' && svg.dataset.anim === 'done' ? 'done' : 'idle') : playing ? 'step-' + sim.plan[k0].step : 'at-' + k0;
+    ui.update({mode, idx, n, playing});
+  }
+  function stop(){ if (raf) cancelAnimationFrame(raf); raf = 0; }
+  function tick(now){
+    raf = 0;
+    if (!svg.isConnected){ return; }
+    const dt = Math.min(64, now - last); last = now;
+    if (holdUntil){ if (now < holdUntil){ raf = requestAnimationFrame(tick); return; } holdUntil = 0; if (k0 >= n){ finish(); return; } }
+    t += dt;
+    const P = sim.plan[k0], end = P.dur + (P.acts.some(a => a.type === 'shot') ? 450 : 0);
+    if (t >= end){ t = 0; k0++; render(); if (single || k0 >= n){ if (k0 >= n && !single){ holdUntil = now + 900; raf = requestAnimationFrame(tick); return; } mode = 'paused'; single = false; render(); return; } holdUntil = now + 250; }
+    else render();
+    raf = requestAnimationFrame(tick);
+  }
+  function go(){ stop(); last = performance.now(); raf = requestAnimationFrame(tick); }
+  function finish(){ stop(); k0 = 0; t = 0; mode = 'idle'; svg.dataset.anim = 'done'; render(); }
+  const api = {
+    toggle(){
+      if (REDUCED()) return;
+      if (mode === 'play'){ stop(); mode = 'paused'; render(); return; }
+      if (mode === 'idle' || k0 >= n){ k0 = 0; t = 0; }
+      mode = 'play'; single = false; if (t === 0 && k0 < n) t = 0.001; render(); go();
+    },
+    next(){
+      stop(); single = false;
+      if (t > 0){ t = 0; k0 = Math.min(n, k0 + 1); mode = 'paused'; render(); return; }
+      if (k0 >= n) return;
+      if (REDUCED()){ k0++; mode = 'paused'; render(); return; }
+      mode = 'play'; single = true; t = 0.001; render(); go();
+    },
+    prev(){ stop(); single = false; if (t > 0) t = 0; else k0 = Math.max(0, k0 - 1); mode = 'paused'; render(); },
+    reset(){ stop(); k0 = 0; t = 0; mode = 'idle'; render(); },
+    state: () => ({k0, t, mode, n})
+  };
+  svg.__anim = api;
+  return api;
 }
 function diagramBlock(raw, opts){
   opts = opts || {}; const d = normDiagram(raw);
@@ -1672,8 +1771,26 @@ function diagramBlock(raw, opts){
   const box = h('div',{class:'dg-box'}, svg);
   if (d.arrows.length){
     const reduced = REDUCED();
-    const b = h('button',{type:'button',class:'btn quiet','data-testid':'diagram-animate',disabled:reduced,onclick(e){ animateDiagram(svg, d, e.currentTarget); }}, icon('M8 5v14l11-7z'), 'Animer les étapes');
-    box.append(h('div',{class:'row',style:'margin-top:8px'}, b, reduced ? h('span',{class:'small muted grow'},'Animation coupée : mouvement réduit activé sur cet appareil.') : h('span',{class:'small muted grow'}, plural(new Set(d.arrows.map(a => a.step)).size,'étape','étapes'))));
+    const nSteps = new Set(d.arrows.map(a => a.step)).size;
+    const playIco = 'M8 5v14l11-7z', pauseIco = 'M7 5h4v14H7zM13 5h4v14h-4z', againIco = 'M4 4v6h6M4.5 15a8 8 0 1 0 1.9-8.3L4 10';
+    const main = h('button',{type:'button',class:'btn quiet','data-testid':'diagram-animate',disabled:reduced,onclick(){ ctl.toggle(); }});
+    const ib = (tid, label, d0, fn) => h('button',{type:'button',class:'btn quiet dg-ib','data-testid':tid,'aria-label':label,title:label,onclick: fn}, icon(d0));
+    const prev = ib('diagram-prev','Étape précédente','M15 6l-6 6 6 6', () => ctl.prev());
+    const next = ib('diagram-next','Étape suivante','M9 6l6 6-6 6', () => ctl.next());
+    const reset = ib('diagram-reset','Réinitialiser','M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5', () => ctl.reset());
+    const status = h('span',{class:'small muted grow','data-testid':'diagram-status',role:'status','aria-live':'polite'});
+    let lastMain = '';
+    const ui = {update({mode, idx, n, playing}){
+      const lbl = mode === 'play' ? 'Pause' : mode === 'paused' && idx > 0 && idx < n ? 'Reprendre' : mode === 'idle' && svg.dataset.anim !== 'done' ? 'Animer' : 'Rejouer';
+      if (lbl !== lastMain){ lastMain = lbl; main.replaceChildren(icon(lbl === 'Pause' ? pauseIco : lbl === 'Rejouer' ? againIco : playIco), lbl); }
+      prev.disabled = mode === 'idle' || (idx === 0 && !playing);
+      next.disabled = idx >= n && !playing;
+      reset.disabled = mode === 'idle';
+      status.textContent = mode === 'idle' ? (reduced ? 'Mouvement réduit : avancez étape par étape.' : plural(n,'étape','étapes')) : idx ? 'Étape ' + idx + '/' + n : 'Départ';
+    }};
+    const ctl = animController(svg, d, ui);
+    box.append(h('div',{class:'row dg-ctl'}, main, prev, next, reset), status);
+    ui.update({mode:'idle', idx:0, n:nSteps, playing:false});
   }
   return box;
 }
