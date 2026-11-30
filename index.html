@@ -1788,7 +1788,7 @@ function aiClient(){ return Store.backend === 'supabase' && sb && sb.functions &
 async function aiInvoke(body){
   const c = aiClient(); if (!c) throw new Error(AI_OFF);
   let res;
-  try { res = await Promise.race([c.functions.invoke('drill-ai', {body}), new Promise((_, rej) => setTimeout(() => rej(new Error('__timeout')), 60000))]); }
+  try { res = await Promise.race([c.functions.invoke('drill-ai', {body}), new Promise((_, rej) => setTimeout(() => rej(new Error('__timeout')), 140000))]); }
   catch(e){ throw new Error(String(e && e.message) === '__timeout' ? 'L’IA met trop de temps à répondre. Réessaie.' : 'Connexion à l’IA impossible. Vérifie ton réseau.'); }
   const data = res && res.data, error = res && res.error;
   if (error){
