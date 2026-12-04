@@ -68,7 +68,12 @@ a{color:var(--court)}
 .brand{flex:1;line-height:1.1;min-width:0}
 .brand b{display:block;font-family:var(--display);font-weight:800;font-size:24px;letter-spacing:.01em}
 .brand span{font-size:13px;opacity:.85}
-.save{font-size:12px;opacity:.75;text-align:right;max-width:9.5em;line-height:1.2}
+.save{flex:none;background:transparent;border:1px solid rgba(255,255,255,.45);color:#fff;border-radius:999px;padding:5px 10px;font-size:12px;font-weight:600;cursor:pointer;white-space:nowrap;max-width:13em;overflow:hidden;text-overflow:ellipsis}
+.save[data-state=ok]{background:var(--tape);border-color:var(--tape)}
+.acc{display:flex;align-items:center;gap:12px}
+.acc.on{border-left:4px solid var(--ok)}
+.syncl{background:none;border:0;padding:4px 0;font-size:13px;color:var(--muted);cursor:pointer;text-align:right;text-decoration:underline dotted;text-underline-offset:3px}
+.hitem .live{color:var(--court);font-weight:700}
 body[data-view=live] .top{display:none}
 
 main{max-width:680px;margin:0 auto;padding:16px max(16px,env(safe-area-inset-right,0px)) calc(100px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))}
@@ -228,7 +233,7 @@ tfoot td:first-child{background:var(--panel-2)}
 <header class="top"><div class="top-in">
   <img class="crest" src="icon-192.png" alt="" width="42" height="42">
   <div class="brand"><b>MMF Futsal</b><span>Match live</span></div>
-  <span class="save" id="save"></span>
+  <button type="button" class="save" id="sync">Connexion…</button>
 </div></header>
 <main id="app"></main>
 <div id="sheet-root"></div>
@@ -298,7 +303,7 @@ function toast(text){
 
 /* ---------- Storage (this phone only) ---------- */
 function fresh(){
-  return {v:1, roster:DEFAULT_ROSTER.map(([n, g]) => ({id:uid(), name:n, num:'', gk:!!g})), draft:null, match:null, history:[]};
+  return {v:1, roster:DEFAULT_ROSTER.map(([n, g]) => ({id:uid(), name:n, num:'', gk:!!g})), draft:null, match:null, history:[], dirty:[], delQ:[]};
 }
 let canSave = true;
 function load(){
@@ -306,7 +311,8 @@ function load(){
     const raw = localStorage.getItem(KEY);
     if (raw){
       const d = JSON.parse(raw);
-      if (d && d.v === 1 && Array.isArray(d.roster)) return {v:1, roster:d.roster, draft:d.draft || null, match:d.match || null, history:Array.isArray(d.history) ? d.history : []};
+      if (d && d.v === 1 && Array.isArray(d.roster)) return {v:1, roster:d.roster, draft:d.draft || null, match:d.match || null,
+        history:Array.isArray(d.history) ? d.history : [], dirty:Array.isArray(d.dirty) ? d.dirty : [], delQ:Array.isArray(d.delQ) ? d.delQ : []};
     }
   } catch(e){}
   return fresh();
@@ -314,7 +320,12 @@ function load(){
 let S = load();
 function save(){
   try { localStorage.setItem(KEY, JSON.stringify(S)); canSave = true; } catch(e){ canSave = false; }
-  const el = $('#save'); if (el) el.textContent = canSave ? 'Sauvegardé sur ce téléphone' : 'Sauvegarde impossible';
+  updateStatus();
+}
+// Every change to a match is saved on the phone first, then queued for the online database.
+function commit(m){
+  if (m){ m.updatedAt = Date.now(); if (!S.dirty.includes(m.id)) S.dirty.push(m.id); }
+  save(); scheduleSync();
 }
 
 /* ---------- Match clock and derived stats ---------- */
@@ -349,13 +360,13 @@ function derive(m){
 const totMs = t => t ? t[1] + t[2] : 0;
 
 /* ---------- Match actions ---------- */
-function push(ev){ const m = S.match; ev.per = m.period; ev.t = clockMs(m); m.events.push(ev); save(); }
+function push(ev){ const m = S.match; ev.per = m.period; ev.t = clockMs(m); m.events.push(ev); commit(m); }
 function play(){
   const m = S.match; if (!m || m.phase === 'done') return;
   if (m.phase === 'half') m.phase = 'live';
   if (running(m)){ m.clock.acc = clockMs(m); m.clock.since = null; }
   else m.clock.since = Date.now();
-  save(); render(); wake();
+  commit(m); render(); wake();
 }
 function stat(pid, s){
   if (!S.match || S.match.phase !== 'live') return;
@@ -373,12 +384,12 @@ function endHalf(){
   const m = S.match; if (m.period !== 1) return;
   m.clock = {acc:clockMs(m), since:null}; push({k:'half'});
   m.period = 2; m.phase = 'half'; m.clock = {acc:0, since:null};
-  save(); closeSheet(); render(); toast('Mi-temps');
+  commit(m); closeSheet(); render(); toast('Mi-temps');
 }
 function endMatch(){
   const m = S.match;
   m.clock = {acc:clockMs(m), since:null}; push({k:'end'}); m.phase = 'done';
-  save(); closeSheet(); location.hash = 'bilan'; render();
+  commit(m); closeSheet(); location.hash = 'bilan'; render();
 }
 function evLabel(m, e){
   if (e.k === 'stat') return STATS[e.s].t + (e.p ? ' · ' + name(m, e.p) : '');
@@ -393,14 +404,14 @@ function undo(){
   const e = m.events.pop();
   if (e.k === 'half'){ m.period = 1; m.phase = 'live'; m.clock = {acc:e.t, since:null}; }
   else if (e.k === 'end'){ m.phase = 'live'; m.clock = {acc:e.t, since:null}; }
-  save(); render(); toast('Annulé : ' + evLabel(m, e));
+  commit(m); render(); toast('Annulé : ' + evLabel(m, e));
 }
 function adjustClock(delta){
   const m = S.match;
   const floor = m.events.filter(e => e.per === m.period && e.k !== 'half').reduce((a, e) => Math.max(a, e.t), 0);
   const v = Math.max(floor, clockMs(m) + delta);
   m.clock = {acc:v, since:running(m) ? Date.now() : null};
-  save();
+  commit(m);
 }
 
 /* ---------- Screen wake lock while a match is open ---------- */
@@ -415,7 +426,9 @@ async function wake(){
 }
 
 /* ---------- Sheets ---------- */
+let accountOpen = false;
 function sheet(title, body, actions){
+  accountOpen = false;
   const root = $('#sheet-root');
   const panel = h('div',{class:'sheet',role:'dialog','aria-modal':'true','aria-label':title,tabindex:'-1'},
     h('div',{class:'sh-h'}, h('h2',null,title), h('button',{type:'button',class:'x','aria-label':'Fermer',onclick:closeSheet}, '×')),
@@ -425,7 +438,7 @@ function sheet(title, body, actions){
   document.body.classList.add('noscroll');
   panel.focus({preventScroll:true});
 }
-function closeSheet(){ $('#sheet-root').replaceChildren(); document.body.classList.remove('noscroll'); }
+function closeSheet(){ accountOpen = false; $('#sheet-root').replaceChildren(); document.body.classList.remove('noscroll'); }
 function pick(m, id, info, fn){
   const p = m.players[id];
   return h('button',{type:'button',class:'pick',onclick:fn}, badge(p), h('span',{class:'grow'}, h('b',null,p.name), info ? h('small',null,info) : null));
@@ -534,12 +547,13 @@ function launch(){
   S.match = {id:uid(), opp:d.opp.trim() || 'Adversaire', date:d.date, round:d.round.trim(), team:d.team.trim() || 'MMF',
     squad:S.roster.filter(p => d.squad.includes(p.id)).map(p => p.id), start, players,
     period:1, phase:'live', clock:{acc:0, since:null}, events:[], createdAt:Date.now()};
-  S.draft = null; save();
+  S.draft = null; commit(S.match);
   location.hash = 'live'; render();
 }
 function setupView(){
   const d = draft(); const frag = document.createDocumentFragment();
   frag.append(h('h1',null,'Nouveau match'));
+  frag.append(accountPanel());
   const bind = key => e => { d[key] = e.target.value; save(); };
   frag.append(h('section',{class:'panel'},
     field('Adversaire', h('input',{class:'inp',id:'opp',type:'text',maxlength:40,value:d.opp,placeholder:'Ex. Espoir Club Toulousain',autocomplete:'off',oninput:bind('opp')})),
@@ -571,7 +585,8 @@ function setupView(){
       const D = derive(x);
       return h('li',null, h('a',{class:'hitem',href:'#h-' + x.id},
         h('b',null, x.team + ' ' + D.us + ' – ' + D.them + ' ' + x.opp),
-        h('small',null, [x.round, fDate(x.date, {day:'numeric', month:'short', year:'numeric'})].filter(Boolean).join(' · '))));
+        h('small',null, [x.round, fDate(x.date, {day:'numeric', month:'short', year:'numeric'})].filter(Boolean).join(' · ')),
+        x.phase !== 'done' ? h('small',{class:'live'},'En cours') : null));
     }))));
 
   const n = d.start.length;
@@ -599,7 +614,7 @@ function liveView(m){
   if (half) frag.append(h('p',{class:'info'},'Mi-temps. Faites vos changements, puis touchez 2e MT au coup d’envoi.'));
   else if (!run && !m.events.length && clockMs(m) === 0) frag.append(h('p',{class:'info'},'Touchez Lancer au coup d’envoi. Touchez un nom pour faire un changement.'));
 
-  frag.append(h('div',{class:'sect'}, h('h2',null,'Sur le terrain'), h('span',null,'Touchez un nom pour changer')));
+  frag.append(h('div',{class:'sect'}, h('h2',null,'Sur le terrain'), h('button',{type:'button',class:'syncl','data-sync':'',onclick:accountSheet}, statusText())));
   const court = h('div',{class:'court','data-testid':'court'});
   D.court.forEach(id => {
     const p = m.players[id] || {name:'?'};
@@ -692,7 +707,7 @@ function downloadCsv(m){
   } catch(e){ copyText(csvText(m)); }
 }
 function newMatch(){
-  if (S.match){ S.history.unshift(S.match); S.history = S.history.slice(0, 20); }
+  if (S.match){ S.history.unshift(S.match); sortHistory(); S.history = S.history.slice(0, 100); }
   S.match = null; S.draft = null; save(); location.hash = 'setup'; render();
 }
 function bilanView(m){
@@ -728,16 +743,270 @@ function bilanView(m){
 
   if (isCurrent && !done) frag.append(h('nav',{class:'bar'}, h('div',{class:'bar-in one'},
     h('button',{type:'button',class:'bbtn red',onclick(){ location.hash = 'live'; }},'Retour au match'))),
-    h('div',{class:'btns'}, confirmBtn('Supprimer ce match', 'Confirmer la suppression', () => { S.match = null; save(); location.hash = 'setup'; render(); toast('Match supprimé'); })));
+    h('div',{class:'btns'}, confirmBtn('Supprimer ce match', 'Confirmer la suppression', () => {
+      const id = S.match.id; S.match = null; queueDelete(id); location.hash = 'setup'; render(); toast('Match supprimé');
+    })));
   else if (isCurrent && done) frag.append(h('nav',{class:'bar'}, h('div',{class:'bar-in one'},
     h('button',{type:'button',class:'bbtn red','data-testid':'new-match',onclick:newMatch},'Nouveau match'))),
     h('div',{class:'btns'}, h('button',{type:'button',class:'btn quiet',onclick(){ undo(); location.hash = 'live'; render(); }},'Rouvrir le match')));
-  else frag.append(h('nav',{class:'bar'}, h('div',{class:'bar-in one'},
-    h('button',{type:'button',class:'bbtn',onclick(){ location.hash = S.match ? 'bilan' : 'setup'; }},'Retour'))),
-    h('div',{class:'btns'}, confirmBtn('Supprimer de l’historique', 'Confirmer la suppression', () => {
-      S.history = S.history.filter(x => x.id !== m.id); save(); location.hash = S.match ? 'bilan' : 'setup'; render();
+  else {
+    frag.append(h('nav',{class:'bar'}, h('div',{class:'bar-in one'},
+      h('button',{type:'button',class:'bbtn',onclick(){ location.hash = 'setup'; render(); }},'Retour'))));
+    // A match still running on another phone (the adjoint's) is read-only here and cannot be deleted.
+    if (!done) frag.append(h('p',{class:'info'},'Match en cours sur un autre téléphone. Ce bilan se met à jour tout seul.'));
+    else frag.append(h('div',{class:'btns'}, confirmBtn('Supprimer ce match', 'Confirmer : supprimer de la base', () => {
+      S.history = S.history.filter(x => x.id !== m.id); queueDelete(m.id); location.hash = 'setup'; render(); toast('Match supprimé');
     })));
+  }
   return frag;
+}
+
+/* ---------- Online database (Supabase, table live_matches, boys' team only) ---------- */
+// Same Supabase project as the staff app, but a separate table with its own allow-list (see supabase/live.sql).
+const SUPABASE_URL = 'https://zarxramsurkkzhmhxoph.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_yOs5N2QYts4p_sOB9tXGVA_4YGwV1a-';
+const SUPABASE_CDN = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js';
+const TABLE = 'live_matches';
+const AUTH = {state:'loading', email:'', formEmail:'', msg:null, busy:false, recovering:false};
+let sb = null, rt = null, syncState = 'idle', syncT = null, syncing = false;
+
+function loadSupabase(){
+  if (window.supabase && typeof window.supabase.createClient === 'function') return Promise.resolve(window.supabase);
+  if (!/^https?:$/.test(location.protocol)) return Promise.resolve(null);
+  return new Promise(res => {
+    let done = false; const fin = v => { if (!done){ done = true; res(v); } };
+    const sc = document.createElement('script');
+    sc.src = SUPABASE_CDN; sc.async = true;
+    sc.onload = () => fin(window.supabase && typeof window.supabase.createClient === 'function' ? window.supabase : null);
+    sc.onerror = () => fin(null);
+    setTimeout(() => fin(null), 10000);
+    document.head.append(sc);
+  });
+}
+function authErr(e){
+  const m = String((e && (e.message || e.error_description || e.msg)) || e || '');
+  if (/is_live_staff|PGRST202|could not find the function|live_matches|does not exist/i.test(m)) return 'La base n’est pas encore prête : il faut lancer le SQL dans Supabase.';
+  if (/invalid login|invalid credentials/i.test(m)) return 'Email ou mot de passe incorrect.';
+  if (/not confirmed/i.test(m)) return 'Confirme d’abord ton adresse avec le lien reçu par mail.';
+  if (/already registered|already exists/i.test(m)) return 'Un compte existe déjà avec cet email : connecte-toi.';
+  if (/password/i.test(m) && /(least|short|characters|weak)/i.test(m)) return 'Mot de passe trop faible : 8 caractères minimum.';
+  if (/rate|too many|security purposes/i.test(m)) return 'Trop de tentatives. Réessaie dans quelques minutes.';
+  if (/fetch|network|failed to/i.test(m)) return 'Connexion impossible. Vérifie ton réseau.';
+  return 'Erreur : ' + m;
+}
+const redirectUrl = () => location.origin + location.pathname;
+
+async function bootSupabase(){
+  const lib = await loadSupabase();
+  if (!lib){ AUTH.state = 'nolib'; refreshAuth(); return; }
+  try { sb = lib.createClient(SUPABASE_URL, SUPABASE_KEY, {auth:{persistSession:true, autoRefreshToken:true, detectSessionInUrl:true}}); }
+  catch(e){ AUTH.state = 'nolib'; refreshAuth(); return; }
+  let lastUser = null;
+  sb.auth.onAuthStateChange((event, session) => {
+    setTimeout(() => {
+      if (event === 'PASSWORD_RECOVERY'){ AUTH.recovering = true; AUTH.state = 'recovery'; AUTH.msg = null; refreshAuth(); accountSheet(); return; }
+      if (AUTH.recovering && session){ AUTH.state = 'recovery'; refreshAuth(); return; }
+      if (!session){ lastUser = null; stopRealtime(); AUTH.state = 'signin'; AUTH.email = ''; refreshAuth(); return; }
+      if (lastUser === session.user.id && (AUTH.state === 'ok' || AUTH.state === 'checking')) return;
+      lastUser = session.user.id; checkAccess(session);
+    }, 0);
+  });
+}
+async function checkAccess(session){
+  AUTH.email = String((session && session.user && session.user.email) || '');
+  AUTH.state = 'checking'; refreshAuth();
+  try {
+    const r = await sb.rpc('is_live_staff'); if (r.error) throw r.error;
+    AUTH.state = r.data === true ? 'ok' : 'denied'; AUTH.msg = null;
+  } catch(e){ AUTH.state = 'error'; AUTH.msg = {type:'err', text:authErr(e)}; }
+  if (/access_token|type=|error_description/.test(location.hash)){ try { history.replaceState(null, '', location.pathname); } catch(e){} }
+  refreshAuth();
+  if (AUTH.state === 'ok'){ startRealtime(); pull(); syncNow(); }
+}
+async function recheck(){
+  try { const r = await sb.auth.getSession(); if (r.data && r.data.session){ checkAccess(r.data.session); return; } } catch(e){}
+  AUTH.state = 'signin'; refreshAuth();
+}
+async function logout(){
+  try { await sb.auth.signOut(); } catch(e){}
+  stopRealtime(); AUTH.state = 'signin'; AUTH.email = ''; AUTH.msg = null; refreshAuth();
+}
+
+function findMatch(id){ return S.match && S.match.id === id ? S.match : S.history.find(x => x.id === id) || null; }
+function queueDelete(id){
+  S.dirty = S.dirty.filter(x => x !== id);
+  if (!S.delQ.includes(id)) S.delQ.push(id);
+  save(); scheduleSync(200);
+}
+function scheduleSync(delay){ clearTimeout(syncT); syncT = setTimeout(syncNow, delay == null ? 1500 : delay); }
+async function syncNow(){
+  if (AUTH.state !== 'ok' || !sb){ updateStatus(); return; }
+  if (syncing){ scheduleSync(800); return; }
+  if (!S.dirty.length && !S.delQ.length){ syncState = 'idle'; updateStatus(); return; }
+  syncing = true; syncState = 'pending'; updateStatus();
+  try {
+    for (const id of S.delQ.slice()){
+      const r = await sb.from(TABLE).delete().eq('id', id); if (r.error) throw r.error;
+      S.delQ = S.delQ.filter(x => x !== id);
+    }
+    const sent = {};
+    const rows = S.dirty.map(findMatch).filter(Boolean).map(m => {
+      sent[m.id] = m.updatedAt;
+      return {id:m.id, data:m, updated_at:new Date(m.updatedAt || Date.now()).toISOString()};
+    });
+    if (rows.length){ const r = await sb.from(TABLE).upsert(rows); if (r.error) throw r.error; }
+    // Keep in the queue only matches that changed again while we were sending.
+    S.dirty = S.dirty.filter(id => { const m = findMatch(id); return !!m && sent[id] !== m.updatedAt; });
+    syncState = 'idle'; save();
+    if (S.dirty.length || S.delQ.length) scheduleSync(500);
+  } catch(e){ syncState = 'error'; scheduleSync(30000); }
+  syncing = false; updateStatus();
+}
+function sortHistory(){ S.history.sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')) || (b.createdAt || 0) - (a.createdAt || 0)); }
+function validMatch(d){
+  return !!d && typeof d === 'object' && typeof d.id === 'string' && Array.isArray(d.events) && Array.isArray(d.squad) && Array.isArray(d.start)
+    && !!d.players && typeof d.players === 'object' && !!d.clock && typeof d.clock === 'object';
+}
+// Matches recorded on other phones land in the history; the match running on this phone always wins.
+function mergeRemote(d){
+  if (!validMatch(d)) return false;
+  if ((S.match && S.match.id === d.id) || S.delQ.includes(d.id)) return false;
+  const i = S.history.findIndex(x => x.id === d.id);
+  if (i >= 0){ if ((S.history[i].updatedAt || 0) >= (d.updatedAt || 0)) return false; S.history[i] = d; }
+  else S.history.push(d);
+  sortHistory(); return true;
+}
+async function pull(){
+  if (AUTH.state !== 'ok' || !sb) return;
+  try {
+    const r = await sb.from(TABLE).select('data').order('updated_at', {ascending:false}).limit(200);
+    if (r.error) throw r.error;
+    let changed = false;
+    (r.data || []).forEach(row => { if (mergeRemote(row.data)) changed = true; });
+    if (changed){ save(); softRender(); }
+  } catch(e){ syncState = 'error'; updateStatus(); }
+}
+function startRealtime(){
+  if (rt || !sb) return;
+  try {
+    rt = sb.channel('mmf-live').on('postgres_changes', {event:'*', schema:'public', table:TABLE}, pl => {
+      if (pl.eventType === 'DELETE'){
+        const id = pl.old && pl.old.id, n = S.history.length;
+        if (id) S.history = S.history.filter(x => x.id !== id);
+        if (S.history.length !== n){ save(); softRender(); }
+      } else if (pl.new && mergeRemote(pl.new.data)){ save(); softRender(); }
+    }).subscribe();
+  } catch(e){ rt = null; }
+}
+function stopRealtime(){ if (rt && sb){ try { sb.removeChannel(rt); } catch(e){} } rt = null; }
+function isTyping(){ const a = document.activeElement; return !!a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName); }
+function softRender(){ const [v] = view(); if (v === 'live' || isTyping() || $('#sheet-root').childElementCount) return; render(); }
+
+function statusText(){
+  if (!canSave) return 'Sauvegarde impossible';
+  const n = S.dirty.length + S.delQ.length;
+  switch (AUTH.state){
+    case 'ok': return syncState === 'error' ? 'Hors ligne · ' + n + ' en attente' : n ? 'Envoi…' : 'Enregistré en ligne';
+    case 'denied': return 'Compte non autorisé';
+    case 'signin': case 'recovery': return 'Non connecté';
+    case 'nolib': return 'Hors ligne';
+    case 'error': return 'Base indisponible';
+    default: return 'Connexion…';
+  }
+}
+function updateStatus(){
+  const t = statusText(), el = $('#sync');
+  if (el){ el.textContent = t; el.dataset.state = AUTH.state === 'ok' && syncState !== 'error' ? 'ok' : 'off'; }
+  document.querySelectorAll('[data-sync]').forEach(x => { x.textContent = t; });
+}
+function refreshAuth(){
+  updateStatus();
+  if (accountOpen) accountSheet();
+  const [v] = view(); if (v === 'setup' && !isTyping()) render();
+}
+function accountPanel(){
+  const st = AUTH.state, ok = st === 'ok';
+  const line = ok ? 'Connecté : ' + AUTH.email
+    : st === 'denied' ? 'Le compte ' + AUTH.email + ' n’est pas encore autorisé.'
+    : st === 'nolib' ? 'Pas de connexion : les matchs restent sur ce téléphone.'
+    : st === 'error' ? (AUTH.msg ? AUTH.msg.text : 'Base indisponible.')
+    : st === 'loading' || st === 'checking' ? 'Connexion…'
+    : 'Connectez-vous pour envoyer les matchs dans la base de l’équipe.';
+  return h('section',{class:'panel acc' + (ok ? ' on' : ''),'data-testid':'account-panel'},
+    h('div',{class:'grow'}, h('b',null, ok ? 'Enregistrement en ligne activé' : 'Enregistrement en ligne'),
+      h('p',{class:'small muted',style:'margin:2px 0 0;overflow-wrap:anywhere'}, line)),
+    h('button',{type:'button',class:'btn' + (ok ? ' quiet' : ''),onclick:accountSheet}, ok ? 'Compte' : st === 'signin' || st === 'recovery' ? 'Se connecter' : 'Voir'));
+}
+function accountSheet(){
+  const st = AUTH.state;
+  const box = h('p',{class:AUTH.msg && AUTH.msg.type === 'info' ? 'info' : 'alert',role:'alert',hidden:!AUTH.msg}, AUTH.msg ? AUTH.msg.text : '');
+  const setMsg = (type, text) => { box.className = type === 'info' ? 'info' : 'alert'; box.textContent = text; box.hidden = false; };
+  const run = async fn => {
+    if (AUTH.busy) return; AUTH.busy = true;
+    try { await fn(); } catch(e){ AUTH.msg = {type:'err', text:authErr(e)}; }
+    AUTH.busy = false; if (accountOpen) accountSheet();
+  };
+  let title = 'Compte', body, actions = null;
+  if (st === 'loading' || st === 'checking') body = h('p',{class:'muted'},'Connexion…');
+  else if (st === 'nolib'){
+    body = h('p',null,'Pas de connexion internet pour le moment. Les matchs restent sur ce téléphone et partiront dès que la connexion revient.');
+    actions = [h('button',{type:'button',class:'btn',onclick(){ location.reload(); }},'Réessayer')];
+  } else if (st === 'ok'){
+    const n = S.dirty.length + S.delQ.length;
+    body = h('div',null, h('p',{style:'overflow-wrap:anywhere'},'Connecté : ', h('b',null,AUTH.email)),
+      h('p',{class:'small muted'}, n ? n + ' match(s) en attente d’envoi.' : 'Tous les matchs de ce téléphone sont enregistrés dans la base.'));
+    actions = [h('button',{type:'button',class:'btn quiet',onclick:logout},'Se déconnecter'),
+      h('button',{type:'button',class:'btn',onclick(){ closeSheet(); syncNow(); pull(); }},'Synchroniser')];
+  } else if (st === 'denied'){
+    body = h('div',null, h('p',{style:'overflow-wrap:anywhere'},'Le compte ', h('b',null,AUTH.email), ' n’est pas encore autorisé à enregistrer les matchs. Demande au responsable d’ajouter cet email.'),
+      h('p',{class:'small muted'},'En attendant, les matchs restent sur ce téléphone.'));
+    actions = [h('button',{type:'button',class:'btn quiet',onclick:logout},'Se déconnecter'), h('button',{type:'button',class:'btn',onclick:recheck},'Réessayer')];
+  } else if (st === 'error'){
+    body = h('div',null, box);
+    actions = [h('button',{type:'button',class:'btn quiet',onclick:logout},'Se déconnecter'), h('button',{type:'button',class:'btn',onclick:recheck},'Réessayer')];
+  } else if (st === 'recovery'){
+    title = 'Nouveau mot de passe';
+    const p1 = h('input',{class:'inp',id:'acc-new-pw',type:'password',autocomplete:'new-password',minlength:8});
+    const p2 = h('input',{class:'inp',id:'acc-new-pw2',type:'password',autocomplete:'new-password',minlength:8});
+    const go = () => {
+      if (p1.value.length < 8){ setMsg('err','8 caractères minimum.'); return; }
+      if (p1.value !== p2.value){ setMsg('err','Les deux mots de passe ne correspondent pas.'); return; }
+      run(async () => {
+        const r = await sb.auth.updateUser({password:p1.value}); if (r.error) throw r.error;
+        AUTH.recovering = false; AUTH.msg = null; toast('Mot de passe modifié'); recheck();
+      });
+    };
+    body = h('form',{onsubmit(e){ e.preventDefault(); go(); }}, box, field('Nouveau mot de passe', p1), field('Confirmer', p2),
+      h('button',{type:'submit',class:'btn block'},'Enregistrer le mot de passe'));
+  } else {
+    title = 'Se connecter';
+    const email = h('input',{class:'inp',id:'acc-email',type:'email',autocomplete:'email',inputmode:'email',value:AUTH.formEmail});
+    const pw = h('input',{class:'inp',id:'acc-pw',type:'password',autocomplete:'current-password'});
+    const need = needPw => {
+      const v = email.value.trim();
+      if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v)){ setMsg('err','Indiquez une adresse email valide.'); return null; }
+      if (needPw && pw.value.length < 8){ setMsg('err','Mot de passe : 8 caractères minimum.'); return null; }
+      AUTH.formEmail = v; return v;
+    };
+    const signIn = () => { const v = need(true); if (v) run(async () => { const r = await sb.auth.signInWithPassword({email:v, password:pw.value}); if (r.error) throw r.error; AUTH.msg = null; }); };
+    const signUp = () => { const v = need(true); if (v) run(async () => {
+      const r = await sb.auth.signUp({email:v, password:pw.value, options:{emailRedirectTo:redirectUrl()}}); if (r.error) throw r.error;
+      AUTH.msg = {type:'info', text:'Compte créé. Ouvre le mail de confirmation, puis reviens ici. Le responsable doit ensuite autoriser cet email.'};
+    }); };
+    const forgot = () => { const v = need(false); if (v) run(async () => {
+      const r = await sb.auth.resetPasswordForEmail(v, {redirectTo:redirectUrl()}); if (r.error) throw r.error;
+      AUTH.msg = {type:'info', text:'Si un compte existe pour cette adresse, un lien de réinitialisation vient d’être envoyé.'};
+    }); };
+    body = h('form',{onsubmit(e){ e.preventDefault(); signIn(); }},
+      h('p',{class:'small muted'},'Connecte-toi pour enregistrer les matchs dans la base de l’équipe. Sans connexion, ils restent sur ce téléphone.'),
+      box, field('Email', email), field('Mot de passe', pw),
+      h('button',{type:'submit',class:'btn block'},'Se connecter'),
+      h('div',{class:'row',style:'margin-top:10px'},
+        h('button',{type:'button',class:'btn ghost grow',onclick:signUp},'Créer mon compte'),
+        h('button',{type:'button',class:'btn quiet grow',onclick:forgot},'Mot de passe oublié')));
+  }
+  sheet(title, body, actions);
+  accountOpen = true;
 }
 
 /* ---------- Routing and render ---------- */
@@ -770,11 +1039,18 @@ function tick(){
 }
 
 window.addEventListener('hashchange', () => { closeSheet(); render(); });
+window.addEventListener('online', () => scheduleSync(300));
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheet(); });
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible'){ tick(); wake(); } });
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState !== 'visible') return;
+  tick(); wake();
+  if (AUTH.state === 'ok'){ pull(); syncNow(); }
+});
+$('#sync').addEventListener('click', accountSheet);
 setInterval(tick, 250);
 save();
 render();
+bootSupabase();
 })();
 </script>
 </body>
