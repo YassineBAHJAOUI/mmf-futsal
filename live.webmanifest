@@ -1,0 +1,26 @@
+{
+  "id": "live.html",
+  "name": "MMF Match live",
+  "short_name": "MMF Live",
+  "lang": "fr",
+  "start_url": "live.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#1F1F1F",
+  "theme_color": "#1F1F1F",
+  "icons": [
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}
